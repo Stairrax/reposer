@@ -170,6 +170,7 @@ test("Git index conflicts do not invent a stage-zero snapshot", async t => {
   await writeFile(path.join(dir, "normal.txt"), "synthetic");
   git(dir, "add", ".");
   git(dir, "commit", "-qm", "fixture");
+  git(dir, "checkout", "--detach", "-q");
   const oid = git(dir, "rev-parse", "HEAD:normal.txt").toString().trim();
   execFileSync("git", ["update-index", "--index-info"], {
     cwd: dir, input: "100644 " + oid + " 1\tconflict.txt\n100644 " + oid + " 2\tconflict.txt\n100644 " + oid + " 3\tconflict.txt\n", stdio: "pipe",
@@ -177,7 +178,6 @@ test("Git index conflicts do not invent a stage-zero snapshot", async t => {
   const inv = await collectGitIndex(dir);
   assert.deepEqual(inv.entries.map(e => e.path), ["normal.txt"]);
   assert.ok(inv.skippedUnintentionally.some(e => e.path === "conflict.txt"));
-  git(dir, "checkout", "--detach", "-q");
   const tree = await collectGitTree(dir);
   assert.equal(tree.unavailableReason, undefined);
   assert.deepEqual(tree.entries.map(e => e.path), ["normal.txt"]);
