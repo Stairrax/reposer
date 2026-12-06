@@ -31,8 +31,9 @@ archive. A second regression verifies shared content-budget exhaustion.
 
 The packaging smoke test builds this project, packs it with scripts disabled,
 checks its actual archive against npm's reported file list, and installs the
-archive offline into a temporary consumer using the npm cache populated by
-npm ci. The installed npm bin shim is exercised with a harmless fixture.
+archive into a temporary consumer, preferring cached dependency data. npm
+may contact its registry for missing dependency metadata or archives; the
+Reposer scanner itself does not contact the registry. The installed npm bin shim is exercised with a harmless fixture.
 No registry publication occurs, and private:true remains enabled.
 
 CI runs the package check on Linux, Windows and macOS (Node 22), the full

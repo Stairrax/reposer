@@ -43,7 +43,7 @@ try {
     name: "reposer-smoke-consumer", private: true, version: "1.0.0",
     scripts: { smoke: "reposer scan fixture --surface local --format json" },
   }));
-  npm(installDir, "install", "--ignore-scripts", "--no-audit", "--no-fund", "--no-package-lock", "--offline", archive);
+  npm(installDir, "install", "--ignore-scripts", "--no-audit", "--no-fund", "--no-package-lock", "--prefer-offline", archive);
   const manifest = JSON.parse(await readFile(path.join(installDir, "node_modules", "@stairrax", "reposer", "package.json"), "utf8"));
   assert.equal(manifest.private, true);
   assert.equal(manifest.version, info.version);
