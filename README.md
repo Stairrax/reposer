@@ -2,15 +2,16 @@
 
 Local-first exposure boundary analysis for repositories and release artifacts.
 
-Reposer is designed to distinguish files and content in the working directory,
-Git index, committed snapshot and a supplied release archive. Missing evidence
-must never be reported as confirmed absence or a completed security check.
+Reposer distinguishes files and content in the working directory, Git index,
+committed snapshot and a supplied release archive. Missing evidence must never
+be reported as confirmed absence or a completed security check.
 
 ## Development status
 
 Phase A: report contract, planned-check accounting, exposure matrix and exit
-code policy. The collectors, scanning rules and CLI are not implemented in
-this phase. This is not yet a usable security scanner. Publication is disabled.
+code policy. Phase B: bounded local, Git and tar/tgz inventory collectors.
+The rules and CLI are not wired up yet. This is not a usable security scanner.
+Publication is disabled.
 
 ## Development
 
@@ -21,7 +22,8 @@ npm install --ignore-scripts
 npm run check
 ```
 
-See [the scan contract](docs/SCAN_CONTRACT.md).
+See [the scan contract](docs/SCAN_CONTRACT.md) and
+[the inventory design and limits](docs/INVENTORY.md).
 
 ## License
 

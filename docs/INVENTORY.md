@@ -1,0 +1,48 @@
+# Inventory milestone (development)
+
+Collectors preserve known entries separately from content access. Regular files
+are snapshotted within a shared ScanBudget and compared using SHA-256 of their
+bytes, not Git object IDs. Snapshot readers return copies. Unreadable/oversized
+content remains a known entry with an unavailable read result. File names and
+hashes are not sent to any external service. No repository code, npm scripts,
+or archive extraction is executed.
+
+Default caps: 2 MiB per scanned file; 64 MiB retained content per scan;
+50,000 inventory records (including directory work); 120 s cooperative scan
+deadline; 16 MiB per Git listing; 30 s per Git invocation; 16 MiB input archive
+and 64 MiB expanded archive. Overrides may reduce caps, not increase them.
+Failed reads may consume reserved budget. These are input/work limits, not
+a hard RSS limit or a guarantee of interrupting blocked OS filesystem calls.
+
+Local scans include dist and build. Git metadata and installed dependency
+directories are explicitly excluded. Links and special entries are listed
+but not followed or read. Depth is limited to 64. File identity, size, and
+canonical path are rechecked around bounded reads. Node has no portable
+directory-handle-relative no-follow API: this is intended for a stable
+checkout, not a filesystem under adversarial concurrent mutation. Use an
+isolated read-only snapshot for hostile inputs.
+
+Git scans require the actual repository root, not an arbitrary subdirectory.
+The index and HEAD are separate snapshots. Commands do not invoke a shell;
+inherited Git environment overrides and automatic remote fetching are
+disabled, and the filesystem-monitor hook is disabled. A trusted installed
+Git and local repository metadata are assumed. Unborn HEAD is an empty
+committed snapshot. NUL-delimited paths preserve UTF-8 whitespace and
+non-ASCII names. Merge conflicts and unsupported records are disclosed.
+Submodules and links are not traversed. Git commands have bounded output
+and time; the initial implementation uses per-blob subprocesses, not a
+long-lived batch reader.
+
+Archives use tar 8.1.3's entry iterator in strict mode, never extraction.
+Only plain tar and gzip-compressed tar are supported. The default npm layout
+requires the package/ prefix; raw layout must be selected explicitly by the
+caller. Ambiguous names, duplicate normalized paths, incompatible entry
+hierarchies, malformed input, and nonzero trailing bytes invalidate the
+archive. Oversized regular entries remain listed, but their contents are
+unavailable. Non-regular entries are not followed. No claims are made about
+how every other archive consumer interprets an archive. Archive parsing,
+memory behavior and filesystem race resistance require further review before
+release.
+
+The CLI and actual security rules are the next milestone; this phase does not
+yet produce a complete security audit.

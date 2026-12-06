@@ -21,6 +21,10 @@
     "check": "npm run typecheck && npm test"
   },
   "devDependencies": {
-    "typescript": "5.8.3"
+    "typescript": "5.8.3",
+    "@types/node": "22.15.3"
+  },
+  "dependencies": {
+    "tar": "8.1.3"
   }
 }
