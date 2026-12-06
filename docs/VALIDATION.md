@@ -82,3 +82,7 @@ pending batches drain before descent, directory identity checks or return.
 Existing identity checks and limits remain in place. RSS samples are
 observations, not hard bounds. CLI scans retain concurrency 1 until the
 experiment is evaluated. There is no new public configuration option.
+
+The audit extension is separate from the original dataset: `npm run evaluate -- --audit`.
+The original 27 labels remain unchanged. The extension adds regression cases
+selected after the audit, not an independent holdout. Both use synthetic text.

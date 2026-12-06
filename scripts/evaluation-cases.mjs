@@ -33,3 +33,19 @@ export const cases = [
   { id: "manifest-narrow", path: "package.json", text: '{"files":["dist"]}', expected: [] },
   { id: "manifest-empty-list", path: "package.json", text: '{"files":[]}', expected: [] },
 ];
+
+export const auditCases = [
+  { id: "compound-name", path: "settings.txt", text: 'DATABASE_PASSWORD = "' + dummyValue + '"', expected: ["SEC-003"] },
+  { id: "unquoted-env", path: ".env.example", text: "CLIENT_SECRET=" + dummyValue, expected: ["SEC-003"] },
+  { id: "unquoted-yaml", path: "fixture.yaml", text: "  access_token: " + dummyValue + " # fixture", expected: ["SEC-003"] },
+  { id: "unquoted-ini", path: "fixture.ini", text: "api_key=" + dummyValue, expected: ["SEC-003"] },
+  { id: "shell-export", path: "fixture.sh", text: "export CLIENT_SECRET=" + dummyValue, expected: ["SEC-003"] },
+  { id: "quoted-compound-json", path: "fixture.json", text: JSON.stringify({ client_secret: dummyValue }), expected: ["SEC-003"] },
+  { id: "punctuation-value", path: "fixture.txt", text: 'token = "' + dummyValue + '+/=.abc"', expected: ["SEC-003"] },
+  { id: "noncredential-name", path: "fixture.txt", text: 'description = "' + dummyValue + '"', expected: [] },
+  { id: "mismatched-quotes", path: "fixture.txt", text: 'token = "' + dummyValue + "'", expected: [] },
+  { id: "legacy-encrypted-block", path: "fixture.txt", text: marker.replace("PRIVATE KEY", "RSA PRIVATE KEY") +
+    "\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-256-CBC,00000000000000000000000000000000\n\n" +
+    fakeBody + "\n" + footer.replace("PRIVATE KEY", "RSA PRIVATE KEY"), expected: ["SEC-002"] },
+  { id: "incomplete-encrypted-block", path: "fixture.txt", text: marker + "\nProc-Type: 4,ENCRYPTED\n" + footer, expected: ["SEC-005"] },
+];

@@ -7,6 +7,7 @@ interface Pattern {
   rule: RuleExplanation;
   expression: RegExp;
   group?: number;
+  accept?: (match: RegExpMatchArray) => boolean;
   classify?: (text: string, match: RegExpMatchArray) => RuleExplanation;
 }
 
@@ -30,12 +31,25 @@ function classifyPrivateKey(text: string, match: RegExpMatchArray): RuleExplanat
   let cursor = end + (text[end] === "\r" ? 2 : 1);
   let encoded = 0;
   let padded = false;
+  let legacyHeader = 0;
   const footer = "-----END " + label + "-----";
   while (cursor < limit) {
     const next = text.indexOf("\n", cursor);
     const lineEnd = next === -1 ? text.length : next;
     if (lineEnd > limit || lineEnd - cursor > 1024) return privateMarker;
     const line = text.slice(cursor, lineEnd).replace(/\r$/, "");
+    if (encoded === 0 && legacyHeader === 0 && line === "Proc-Type: 4,ENCRYPTED") {
+      legacyHeader = 1;
+      cursor = lineEnd + 1;
+      continue;
+    }
+    if (legacyHeader === 1 || legacyHeader === 2) {
+      if (legacyHeader === 1 && /^DEK-Info: [A-Za-z0-9-]+,[A-Fa-f0-9]+$/.test(line)) legacyHeader = 2;
+      else if (legacyHeader === 2 && line === "") legacyHeader = 3;
+      else return privateMarker;
+      cursor = lineEnd + 1;
+      continue;
+    }
     if (line === footer) {
       return encoded >= 32 && encoded % 4 === 0 ? privateBlock : privateMarker;
     }
@@ -45,6 +59,19 @@ function classifyPrivateKey(text: string, match: RegExpMatchArray): RuleExplanat
     cursor = lineEnd + 1;
   }
   return privateMarker;
+}
+
+const assignmentRule: RuleExplanation = {
+  ruleId: "SEC-003", title: "Credential-like assignment", category: "secret", risk: "high",
+  explanation: "A credential-like name is assigned a long token-shaped value. This is a format heuristic, not an entropy or validity test.",
+  recommendation: "Review the assignment privately and move actual credentials to an appropriate secret store.",
+};
+
+function credentialName(match: RegExpMatchArray): boolean {
+  const name = match[2]?.toLowerCase() ?? "";
+  const parts = name.split(/[_-]+/);
+  return parts.some(part => ["password", "passwd", "secret", "token", "apikey"].includes(part)) ||
+    parts.some((part, i) => part === "api" && parts[i + 1] === "key");
 }
 
 const patterns: readonly Pattern[] = [
@@ -62,13 +89,16 @@ const patterns: readonly Pattern[] = [
     classify: classifyPrivateKey,
   },
   {
-    rule: {
-      ruleId: "SEC-003", title: "Credential-like assignment", category: "secret", risk: "high",
-      explanation: "A credential-like name is assigned a long quoted token-shaped value. This is a format heuristic, not an entropy or validity test.",
-      recommendation: "Review the assignment privately and move actual credentials to an appropriate secret store.",
-    },
-    expression: /\b(?:password|passwd|secret|token|api[_-]?key)\s*[:=]\s*["']([A-Za-z0-9_-]{24,})["']/gid,
-    group: 1,
+    rule: assignmentRule,
+    expression: /(?<![A-Za-z0-9_-])(["']?)([A-Za-z_][A-Za-z0-9_-]{0,127})\1[ \t]*[:=][ \t]*(["'])([A-Za-z0-9_+./=-]{24,})\3/gd,
+    group: 4,
+    accept: credentialName,
+  },
+  {
+    rule: assignmentRule,
+    expression: /^[ \t]*(?:export[ \t]+)?(["']?)([A-Za-z_][A-Za-z0-9_-]{0,127})\1[ \t]*[:=][ \t]*([A-Za-z0-9_+./=-]{24,})(?:[ \t]+[#;][^\r\n]*)?[ \t]*\r?$/gmd,
+    group: 3,
+    accept: credentialName,
   },
   {
     rule: {
@@ -117,6 +147,7 @@ export async function runSecretsRule(inv: SurfaceInventory, budget: ScanBudget):
       let cursor = 0;
       let lastNewline = -1;
       for (const match of text.matchAll(pattern.expression)) {
+        if (pattern.accept && !pattern.accept(match)) continue;
         const start = match.indices?.[pattern.group ?? 0]?.[0] ?? match.index;
         while (cursor < start) {
           if (text.charCodeAt(cursor) === 10) {

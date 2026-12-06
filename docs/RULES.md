@@ -11,8 +11,16 @@ can still contain sensitive metadata.
 A standalone or incomplete private-key marker (SEC-005) is medium risk;
 matching boundaries enclosing a plausible base64 body (SEC-002) are a
 critical candidate, not proof of a usable key. The bounded block heuristic
-may classify unusual or incomplete formats as marker-only. Test directories
+supports legacy encrypted PEM headers with a plausible body and matching
+footer, but may classify other unusual or incomplete formats as marker-only. Test directories
 are not exempted. No key material or matching value is emitted.
+
+SEC-003 accepts credential-like identifier components separated by underscores
+or hyphens, quoted JSON-style names, quoted values, and simple line-oriented
+unquoted assignments. Values may contain common token punctuation. These are
+bounded format candidates, not a parser for every configuration language or
+proof of secret validity. Benign long strings can still be flagged; fixtures
+and placeholders are not silently exempted.
 
 Filename rules treat local sensitive names as informational, and candidate
 distribution-surface names as medium risk. Common .env templates do not trigger
