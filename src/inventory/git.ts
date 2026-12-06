@@ -64,7 +64,7 @@ interface GitRecord {
 function parseRecord(record: Buffer, surface: "staged" | "committed"): GitRecord | "unrepresentable" | null {
   const tab = record.indexOf(9);
   if (tab < 0) return null;
-  const header = record.subarray(0, tab).toString("ascii");
+  const header = record.subarray(0, tab).toString("latin1");
   let name: string | undefined;
   try { name = decoder.decode(record.subarray(tab + 1)); } catch {}
   const representable = name !== undefined && validPath(name);
@@ -94,7 +94,7 @@ function objectInput(records: readonly GitRecord[]): string {
 }
 
 function parseSizes(output: Buffer, records: readonly GitRecord[]): (SizedRecord | null)[] | null {
-  const lines = output.toString("ascii").split("\n");
+  const lines = output.toString("latin1").split("\n");
   if (lines.pop() !== "" || lines.length !== records.length) return null;
   return records.map((record, i) => {
     const line = lines[i]!;
@@ -114,7 +114,7 @@ export function parseBlobs(output: Buffer, records: readonly SizedRecord[]): (Bu
   for (const { record, size } of records) {
     const newline = output.indexOf(10, cursor);
     if (newline < 0 || newline - cursor >= headerAllowance) return null;
-    const header = output.toString("ascii", cursor, newline);
+    const header = output.toString("latin1", cursor, newline);
     if (header === record.oid + " missing") {
       result.push(null);
       cursor = newline + 1;
@@ -181,7 +181,7 @@ async function readBlobs(root: string, records: readonly GitRecord[], budget: Sc
 async function committedListing(root: string, budget: ScanBudget): Promise<GitResult> {
   const head = await git(root, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], budget);
   if (head.ok) {
-    const oid = head.output.toString("ascii").trim();
+    const oid = head.output.toString("latin1").trim();
     if (!oidPattern.test(oid)) return { ok: false, code: "invalid-head" };
     return git(root, ["ls-tree", "-r", "-l", "-z", oid], budget);
   }

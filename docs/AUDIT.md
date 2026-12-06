@@ -29,3 +29,20 @@ memory profiling, fuzzing, adversarial concurrent mutation, and broader
 platform-specific filesystem cases. The project remains a private npm
 development preview. No scan of Git history or dependency/workflow security
 is implied, and no credentials are validated or exported.
+
+## Second audit follow-up
+
+R1: restrict SEC-003 to credential-like name endings, retaining the recognized
+compound endings and optional value suffix. Add paired quoted and unquoted
+synthetic regressions for metadata and credential-like names. This is a
+narrower heuristic, not evidence that omitted values are harmless. Original
+evaluation datasets remain unchanged. R2 remains a documented design choice;
+R3 adds a filename-scoped check for simple unquoted Dockerfile ENV assignments.
+R4 recognizes passphrase endings with the same metadata precision policy.
+Both are covered by a separate synthetic regression dataset. Full Dockerfile
+parsing and multiline or expanded values remain outside this heuristic.
+R5 adds seeded framing regressions, explicit local failure scenarios, and
+independent 500-scan memory profiles. Git header decoding now preserves high
+bits rather than masking them during validation. POSIX command timeout tests
+use a controlled local fixture. Cross-UID ownership, further platform-specific
+failure injection and exhaustive fuzzing remain backlog. R6 needs no code change.

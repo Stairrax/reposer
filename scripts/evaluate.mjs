@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { cases as baselineCases, auditCases } from "./evaluation-cases.mjs";
+import { cases as baselineCases, auditCases, r1Cases, r34Cases } from "./evaluation-cases.mjs";
 import { ScanBudget } from "../dist/scan/budget.js";
 import { runSecretsRule } from "../dist/rules/secrets.js";
 import { runSensitiveFilesRule } from "../dist/rules/sensitive-files.js";
 import { runConfigurationRule } from "../dist/rules/configuration.js";
 
-const cases = process.argv.includes("--audit") ? auditCases : baselineCases;
+const dataset = process.argv.includes("--r34") ? "audit-r34" : process.argv.includes("--r1") ? "audit-r1" : process.argv.includes("--audit") ? "audit-1" : 1;
+const cases = dataset === "audit-r34" ? r34Cases : dataset === "audit-r1" ? r1Cases : dataset === "audit-1" ? auditCases : baselineCases;
 const ruleIds = ["SEC-001", "SEC-002", "SEC-003", "SEC-004", "SEC-005", "SF-001", "SF-002", "CFG-001", "CFG-002"];
 const rules = [runSecretsRule, runSensitiveFilesRule, runConfigurationRule];
 
@@ -58,7 +59,7 @@ const totals = Object.values(perRule).reduce((a, b) => ({
 const negative = results.filter(r => r.expected.length === 0);
 const falseAlarmCases = negative.filter(r => r.actual.length > 0).length;
 console.log("EVALUATION_RESULT " + JSON.stringify({
-  datasetVersion: process.argv.includes("--audit") ? "audit-1" : 1, cases: results.length, rules: ruleIds.length,
+  datasetVersion: dataset, cases: results.length, rules: ruleIds.length,
   exactMatches: results.filter(r => !r.missed.length && !r.unexpected.length).length,
   micro: stats(totals.tp, totals.fp, totals.fn, totals.tn),
   negativeCases: negative.length, falseAlarmCases,

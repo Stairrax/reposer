@@ -49,3 +49,48 @@ export const auditCases = [
     fakeBody + "\n" + footer.replace("PRIVATE KEY", "RSA PRIVATE KEY"), expected: ["SEC-002"] },
   { id: "incomplete-encrypted-block", path: "fixture.txt", text: marker + "\nProc-Type: 4,ENCRYPTED\n" + footer, expected: ["SEC-005"] },
 ];
+
+const r1Names = [
+  ["token_type", false],
+  ["secret_name", false],
+  ["api_key_id", false],
+  ["password_hash", false],
+  ["password_reset_url", false],
+  ["AWS_SECRET_ACCESS_KEY", true],
+  ["DATABASE_PASSWORD", true],
+  ["client_secret", true],
+  ["access_token", true],
+  ["GITHUB_TOKEN", true],
+  ["api_key", true],
+  ["service-api-key", true],
+  ["token_value", true],
+  ["client_secret_value", true],
+  ["ordinary_key", false],
+  ["token_type_value", false],
+];
+
+export const r1Cases = r1Names.flatMap(([name, expected]) => [
+  { id: "r1-quoted-" + name, path: "fixture.json",
+    text: JSON.stringify({ [name]: dummyValue }), expected: expected ? ["SEC-003"] : [] },
+  { id: "r1-unquoted-" + name, path: "fixture.txt",
+    text: name + "=" + dummyValue, expected: expected ? ["SEC-003"] : [] },
+]);
+
+export const r34Cases = [
+  { id: "r3-docker-env", path: "Dockerfile", text: "ENV CLIENT_SECRET=" + dummyValue, expected: ["SEC-003"] },
+  { id: "r3-docker-variant", path: "deploy/Dockerfile.dev", text: "  env CLIENT_SECRET=" + dummyValue + "\r\n", expected: ["SEC-003"] },
+  { id: "r3-docker-suffix", path: "build/test.Dockerfile", text: "ENV CLIENT_SECRET=" + dummyValue, expected: ["SEC-003"] },
+  { id: "r3-docker-quoted", path: "Dockerfile", text: 'ENV CLIENT_SECRET="' + dummyValue + '"', expected: ["SEC-003"] },
+  { id: "r3-docker-metadata", path: "Dockerfile", text: "ENV TOKEN_TYPE=" + dummyValue, expected: [] },
+  { id: "r3-docker-ordinary", path: "Dockerfile", text: "ENV DESCRIPTION=" + dummyValue, expected: [] },
+  { id: "r3-docker-reference", path: "Dockerfile", text: "ENV CLIENT_SECRET=" + "$" + "{CLIENT_SECRET}", expected: [] },
+  { id: "r3-docker-short", path: "Dockerfile", text: "ENV CLIENT_SECRET=example", expected: [] },
+  { id: "r3-docker-comment", path: "Dockerfile", text: "# ENV CLIENT_SECRET=" + dummyValue, expected: [] },
+  { id: "r3-other-file", path: "notes.txt", text: "ENV CLIENT_SECRET=" + dummyValue, expected: [] },
+  { id: "r4-passphrase", path: "fixture.txt", text: "passphrase=" + dummyValue, expected: ["SEC-003"] },
+  { id: "r4-compound", path: "fixture.json", text: JSON.stringify({ fixture_passphrase: dummyValue }), expected: ["SEC-003"] },
+  { id: "r4-value-suffix", path: "fixture.txt", text: "FIXTURE_PASSPHRASE_VALUE=" + dummyValue, expected: ["SEC-003"] },
+  { id: "r4-metadata", path: "fixture.json", text: JSON.stringify({ passphrase_hint: dummyValue }), expected: [] },
+  { id: "r4-short", path: "fixture.txt", text: "passphrase=example", expected: [] },
+  { id: "r34-combined", path: "Dockerfile", text: "ENV FIXTURE_PASSPHRASE=" + dummyValue, expected: ["SEC-003"] },
+];

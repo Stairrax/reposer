@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { auditCases, cases } from "../scripts/evaluation-cases.mjs";
+import { auditCases, cases, r1Cases, r34Cases } from "../scripts/evaluation-cases.mjs";
 import { runSecretsRule } from "../dist/rules/secrets.js";
 import { ScanBudget } from "../dist/scan/budget.js";
 
-for (const item of [...auditCases, cases.find(c => c.id === "assignment-json")]) {
+for (const item of [...auditCases, ...r1Cases, ...r34Cases, cases.find(c => c.id === "assignment-json")]) {
   test("audit candidate fixture: " + item.id, async () => {
     const data = Buffer.from(item.text);
     const surface = item.surface ?? "local";
