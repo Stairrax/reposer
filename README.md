@@ -34,6 +34,11 @@ within the documented scope and no finding met the configured threshold; it
 does not certify security. See [the scan contract](docs/SCAN_CONTRACT.md),
 [inventory limits](docs/INVENTORY.md) and [rule scope](docs/RULES.md).
 
+## Validation
+
+See [reproducible validation](docs/VALIDATION.md) for the benchmark and
+installed-package smoke test. Both use temporary synthetic fixtures.
+
 ## License
 
 MIT.

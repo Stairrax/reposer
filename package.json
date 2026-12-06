@@ -20,7 +20,9 @@
     "test": "npm run clean && npm run build && node --test test/*.test.mjs",
     "check": "npm run typecheck && npm test",
     "dev": "npm run build && node dist/cli.js",
-    "prepack": "npm run clean && npm run build"
+    "prepack": "npm run clean && npm run build",
+    "benchmark": "npm run build && node scripts/benchmark.mjs",
+    "check:package": "npm run build && node scripts/check-package.mjs"
   },
   "devDependencies": {
     "typescript": "5.8.3",
