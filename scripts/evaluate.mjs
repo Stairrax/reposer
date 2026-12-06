@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { cases as baselineCases, auditCases, r1Cases } from "./evaluation-cases.mjs";
+import { cases as baselineCases, auditCases, r1Cases, r34Cases } from "./evaluation-cases.mjs";
 import { ScanBudget } from "../dist/scan/budget.js";
 import { runSecretsRule } from "../dist/rules/secrets.js";
 import { runSensitiveFilesRule } from "../dist/rules/sensitive-files.js";
 import { runConfigurationRule } from "../dist/rules/configuration.js";
 
-const dataset = process.argv.includes("--r1") ? "audit-r1" : process.argv.includes("--audit") ? "audit-1" : 1;
-const cases = dataset === "audit-r1" ? r1Cases : dataset === "audit-1" ? auditCases : baselineCases;
+const dataset = process.argv.includes("--r34") ? "audit-r34" : process.argv.includes("--r1") ? "audit-r1" : process.argv.includes("--audit") ? "audit-1" : 1;
+const cases = dataset === "audit-r34" ? r34Cases : dataset === "audit-r1" ? r1Cases : dataset === "audit-1" ? auditCases : baselineCases;
 const ruleIds = ["SEC-001", "SEC-002", "SEC-003", "SEC-004", "SEC-005", "SF-001", "SF-002", "CFG-001", "CFG-002"];
 const rules = [runSecretsRule, runSensitiveFilesRule, runConfigurationRule];
 

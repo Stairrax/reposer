@@ -8,6 +8,7 @@ interface Pattern {
   expression: RegExp;
   group?: number;
   accept?: (match: RegExpMatchArray) => boolean;
+  appliesTo?: (path: string) => boolean;
   classify?: (text: string, match: RegExpMatchArray) => RuleExplanation;
 }
 
@@ -71,9 +72,14 @@ function credentialName(match: RegExpMatchArray): boolean {
   const name = match[2]?.toLowerCase() ?? "";
   const parts = name.split(/[_-]+/).filter(Boolean);
   if (parts.at(-1) === "value") parts.pop();
-  return ["password", "passwd", "secret", "token", "apikey"].includes(parts.at(-1) ?? "") ||
+  return ["password", "passwd", "passphrase", "secret", "token", "apikey"].includes(parts.at(-1) ?? "") ||
     parts.slice(-2).join("_") === "api_key" ||
     parts.slice(-3).join("_") === "secret_access_key";
+}
+
+function dockerfilePath(path: string): boolean {
+  const name = path.split("/").at(-1)?.toLowerCase() ?? "";
+  return name === "dockerfile" || name.startsWith("dockerfile.") || name.endsWith(".dockerfile");
 }
 
 const patterns: readonly Pattern[] = [
@@ -101,6 +107,13 @@ const patterns: readonly Pattern[] = [
     expression: /^[ \t]*(?:export[ \t]+)?(["']?)([A-Za-z_][A-Za-z0-9_-]{0,127})\1[ \t]*[:=][ \t]*([A-Za-z0-9_+./=-]{24,})(?:[ \t]+[#;][^\r\n]*)?[ \t]*\r?$/gmd,
     group: 3,
     accept: credentialName,
+  },
+  {
+    rule: assignmentRule,
+    expression: /^[ \t]*ENV[ \t]+(["']?)([A-Za-z_][A-Za-z0-9_-]{0,127})\1[ \t]*=[ \t]*([A-Za-z0-9_+./=-]{24,})[ \t]*\r?$/gimd,
+    group: 3,
+    accept: credentialName,
+    appliesTo: dockerfilePath,
   },
   {
     rule: {
@@ -145,6 +158,7 @@ export async function runSecretsRule(inv: SurfaceInventory, budget: ScanBudget):
 
     let complete = true;
     for (const pattern of patterns) {
+      if (pattern.appliesTo && !pattern.appliesTo(entry.path)) continue;
       let line = 1;
       let cursor = 0;
       let lastNewline = -1;

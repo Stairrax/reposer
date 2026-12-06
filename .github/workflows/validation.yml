@@ -51,6 +51,7 @@ jobs:
       - run: npm run evaluate
       - run: npm run evaluate -- --audit
       - run: npm run evaluate -- --r1
+      - run: npm run evaluate -- --r34
       - run: npm run benchmark:memory
   read-concurrency:
     strategy:

@@ -18,7 +18,12 @@ are not exempted. No key material or matching value is emitted.
 SEC-003 requires a credential-like ending in names separated by underscores
 or hyphens, including the compound endings api_key and secret_access_key,
 and an optional trailing value component. It accepts quoted JSON-style names,
-quoted values, and simple line-oriented unquoted assignments. Metadata names
+quoted values, and simple line-oriented unquoted assignments. The recognized
+name endings include passphrase. For Dockerfile and common Dockerfile filename
+variants, single-line unquoted ENV name=value assignments are also inspected.
+This is not a Dockerfile parser: multiple unquoted assignments, continuations,
+legacy ENV name value syntax and variable expansion are not interpreted.
+Metadata names
 are no longer candidates solely because a credential-like word occurs within
 them. This does not establish that the associated values are safe; other rules
 remain independent. Password hashes and reset URLs may be sensitive but are

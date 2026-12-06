@@ -37,4 +37,8 @@ compound endings and optional value suffix. Add paired quoted and unquoted
 synthetic regressions for metadata and credential-like names. This is a
 narrower heuristic, not evidence that omitted values are harmless. Original
 evaluation datasets remain unchanged. R2 remains a documented design choice;
-R3 and R4 are deferred. R5 remains testing backlog. R6 needs no code change.
+R3 adds a filename-scoped check for simple unquoted Dockerfile ENV assignments.
+R4 recognizes passphrase endings with the same metadata precision policy.
+Both are covered by a separate synthetic regression dataset. Full Dockerfile
+parsing and multiline or expanded values remain outside this heuristic.
+R5 remains testing backlog. R6 needs no code change.

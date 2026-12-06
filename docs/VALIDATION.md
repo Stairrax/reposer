@@ -95,3 +95,7 @@ JavaScript. Coverage is diagnostic; no arbitrary percentage is a release gate.
 The second-audit R1 regression set is evaluated separately with
 `npm run evaluate -- --r1`. It uses paired quoted and unquoted synthetic
 assignments. It is not an independent holdout; both earlier datasets are unchanged.
+
+The R3/R4 regression set is evaluated separately with `npm run evaluate -- --r34`.
+It covers simple Dockerfile ENV syntax, filename scoping and passphrase names,
+with positive and negative synthetic examples. Previous datasets are unchanged.
