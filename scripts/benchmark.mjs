@@ -5,6 +5,8 @@ import { tmpdir, platform, arch, release } from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { runScan } from "../dist/scanner.js";
+import { renderJson } from "../dist/reports/json.js";
+import { renderTerminal } from "../dist/reports/terminal.js";
 import { resolveExitCode } from "../dist/scan/exit-code.js";
 
 const args = process.argv.slice(2);
@@ -71,6 +73,12 @@ async function scenario(count, repeats, surfaces, expectedComplete) {
       } else {
         assert.ok(report.exposure.unchecked.local.unintentionally.length > 0);
       }
+      const renderStart = performance.now();
+      const json = renderJson(report);
+      const terminal = renderTerminal(report);
+      result.report = { jsonBytes: Buffer.byteLength(json), terminalBytes: Buffer.byteLength(terminal),
+        renderMs: performance.now() - renderStart, rssMiB: Math.round(process.memoryUsage().rss / 1024 / 1024 * 10) / 10,
+        maxRssMiB: Math.round(process.resourceUsage().maxRSS / 1024 * 10) / 10 };
       runs.push(result);
     }
     const sorted = runs.map(r => r.scanMs).sort((a, b) => a - b);

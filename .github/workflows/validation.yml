@@ -47,6 +47,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run test:coverage
       - run: npm run evaluate
       - run: npm run evaluate -- --audit
       - run: npm run benchmark:memory

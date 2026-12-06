@@ -176,3 +176,17 @@ test("exit-code priority covers all boolean combinations", () => {
         assert.equal(resolveExitCode({ ...run(), hasToolErrors, thresholdExceeded, complete }), expected);
       }
 });
+
+test("invalid risk threshold and invalid check status are tool errors", () => {
+  assert.equal(resolveExitCode(run({ failOn: "unknown" })), 3);
+  assert.equal(resolveExitCode(run({ checks: [check("unknown")] })), 3);
+});
+
+test("invalid finding risk or surface cannot establish valid coverage", () => {
+  for (const bad of [finding("unknown"), { ...finding("high"), surface: "committed" }]) {
+    const outcome = run({ inventories: [inventory("local", { entries: [entry] })],
+      checks: [check("fail", { findings: [bad], coverage: coverage(1, 1, 1) })] });
+    assert.equal(outcome.hasToolErrors, true);
+    assert.equal(resolveExitCode(outcome), 3);
+  }
+});

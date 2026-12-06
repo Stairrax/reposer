@@ -108,7 +108,7 @@ function parseSizes(output: Buffer, records: readonly GitRecord[]): (SizedRecord
   });
 }
 
-function parseBlobs(output: Buffer, records: readonly SizedRecord[]): (Buffer | null)[] | null {
+export function parseBlobs(output: Buffer, records: readonly SizedRecord[]): (Buffer | null)[] | null {
   const result: (Buffer | null)[] = [];
   let cursor = 0;
   for (const { record, size } of records) {

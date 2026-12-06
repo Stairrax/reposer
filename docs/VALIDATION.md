@@ -86,3 +86,8 @@ experiment is evaluated. There is no new public configuration option.
 The audit extension is separate from the original dataset: `npm run evaluate -- --audit`.
 The original 27 labels remain unchanged. The extension adds regression cases
 selected after the audit, not an independent holdout. Both use synthetic text.
+
+The full benchmark also measures actual compact JSON and terminal byte sizes,
+serialization time and process RSS after rendering, separately from scan time.
+`npm run test:coverage` uses Node's built-in coverage instrumentation for dist
+JavaScript. Coverage is diagnostic; no arbitrary percentage is a release gate.

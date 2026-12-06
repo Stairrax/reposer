@@ -68,3 +68,15 @@ test("expired budget denies all work claims", async () => {
   assert.equal(budget.claimFinding(), false);
   assert.ok(budget.exhausted.includes("maxDurationMs"));
 });
+
+test("terminal output discloses omitted skip details", async t => {
+  const dir = await mkdtemp(path.join(tmpdir(), "reposer-terminal-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const report = await runScan({ target: dir, surfaces: ["local"] });
+  const skips = Array.from({ length: 30 }, (_, i) => ({ path: "f" + i, reason: "fixture", kind: "policy" }));
+  const check = { ...report.checks[0], skipped: skips, skippedDetailsOmitted: 5 };
+  const out = renderTerminal({ ...report, checks: [check] });
+  assert.match(out, /More skipped entries omitted; use --format json/);
+  assert.match(out, /5 additional skip details omitted in all formats/);
+  assert.ok(!out.includes("f29"));
+});
