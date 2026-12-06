@@ -67,7 +67,7 @@ export interface InventoryEntry {
 export interface SkippedEntry {
   readonly path: string;
   readonly reason: string;
-  readonly scope?: "entry" | "subtree" | "surface";
+  readonly scope?: "entry" | "subtree" | "surface" | "unrepresentable";
 }
 
 export type ContentReadResult =

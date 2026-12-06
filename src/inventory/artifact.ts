@@ -9,7 +9,9 @@ import { emptyInventory, policySkip, snapshot, unavailable, validPath, withConte
 export type ArchiveLayout = "npm" | "raw";
 
 function archiveName(name: string, directory: boolean, layout: ArchiveLayout): string | null {
-  if (name.startsWith("./")) name = name.slice(2);
+  const rawRoot = directory && /^(?:\.\/)+$|^\.$/.test(name);
+  while (name.startsWith("./")) name = name.slice(2);
+  if (layout === "raw" && rawRoot) return "";
   if (directory && name.endsWith("/")) name = name.slice(0, -1);
   if (layout === "npm") {
     if (directory && name === "package") return "";
@@ -77,7 +79,7 @@ export async function collectArtifact(
       if (!Number.isSafeInteger(size) || size < 0) {
         return emptyInventory("artifact", "Invalid archive entry size");
       }
-      const kind = entry.type === "File" || entry.type === "OldFile" ? "file" :
+      const kind = entry.type === "File" || entry.type === "OldFile" || entry.type === "ContiguousFile" ? "file" :
         entry.type === "SymbolicLink" ? "symlink" : "other";
       const item: InventoryEntry = { surface: "artifact", path: name, kind, size };
       let result: ContentReadResult;

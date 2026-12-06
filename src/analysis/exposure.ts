@@ -1,3 +1,4 @@
+import { validPath } from "../inventory/shared.js";
 import { SURFACES, type SurfaceInventory, type Surface, type Presence, type InventoryEntry, type SkippedEntry, type ExposureMatrix, type ExposureRow, type ContentComparison } from "../types.js";
 
 function bySurface<T>(make: (surface: Surface) => T): Record<Surface, T> {
@@ -5,6 +6,7 @@ function bySurface<T>(make: (surface: Surface) => T): Record<Surface, T> {
 }
 
 function excluded(path: string, skip: SkippedEntry): boolean {
+  if (skip.scope === "unrepresentable") return !validPath(path);
   if (skip.scope === "surface") return true;
   return path === skip.path ||
     (skip.scope === "subtree" && (skip.path === "." || path.startsWith(skip.path + "/")));
@@ -43,6 +45,10 @@ export function buildExposureMatrix(
     return index;
   });
 
+  const broadOmissions = bySurface(surface => groups[surface].some(inv =>
+    inv.skippedUnintentionally.some(skip => skip.scope !== "unrepresentable")));
+  const unrepresentable = bySurface(surface => groups[surface].some(inv =>
+    inv.skippedUnintentionally.some(skip => skip.scope === "unrepresentable")));
   const rows: ExposureRow[] = [];
   for (const path of [...paths].sort()) {
     const present = bySurface<Presence>(surface => {
@@ -50,7 +56,7 @@ export function buildExposureMatrix(
       if (entries[surface].has(path)) return "present";
       const inv = groups[surface][0]!;
       if (inv.unavailableReason !== undefined ||
-          inv.skippedUnintentionally.length > 0 ||
+          broadOmissions[surface] || (unrepresentable[surface] && !validPath(path)) ||
           inv.skippedByPolicy.some(skip => excluded(path, skip))) return "unknown";
       return "absent";
     });

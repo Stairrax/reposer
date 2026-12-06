@@ -51,7 +51,9 @@ claims or observed deadline expiration.
 
 All four surfaces have explicit present, absent or unknown states. Missing
 inventory, an incomplete inventory, or an applicable excluded path cannot
-establish absence. Known entries remain present even when their content was
+establish absence, except when the only unintended omissions are explicitly
+unrepresentable names outside the supported path namespace. Those omissions
+still prevent overall completeness but cannot denote a supported path. Known entries remain present even when their content was
 not inspected. A policy-excluded subtree has unknown presence for unobserved
 paths below it. A known symlink is an entry but its target is not read.
 

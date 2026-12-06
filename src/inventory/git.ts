@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { realpath } from "node:fs/promises";
+import { lstat, realpath } from "node:fs/promises";
 import path from "node:path";
 import { TextDecoder } from "node:util";
 import { ScanBudget } from "../scan/budget.js";
@@ -41,6 +41,8 @@ function git(cwd: string, args: string[], budget: ScanBudget, maxBuffer = budget
 
 async function repoRoot(target: string, budget: ScanBudget): Promise<string | null> {
   try {
+    const stat = await lstat(target);
+    if (!stat.isDirectory() || stat.isSymbolicLink()) return null;
     const root = await realpath(target);
     const result = await git(root, ["rev-parse", "--show-toplevel"], budget);
     if (!result.ok) return null;
@@ -59,23 +61,25 @@ interface GitRecord {
   stage?: string;
 }
 
-function parseRecord(record: Buffer, surface: "staged" | "committed"): GitRecord | null {
+function parseRecord(record: Buffer, surface: "staged" | "committed"): GitRecord | "unrepresentable" | null {
   const tab = record.indexOf(9);
   if (tab < 0) return null;
   const header = record.subarray(0, tab).toString("ascii");
-  let name;
-  try { name = decoder.decode(record.subarray(tab + 1)); } catch { return null; }
-  if (!validPath(name)) return null;
+  let name: string | undefined;
+  try { name = decoder.decode(record.subarray(tab + 1)); } catch {}
+  const representable = name !== undefined && validPath(name);
   if (surface === "staged") {
     const m = /^(\d{6}) ([a-f0-9]+) ([0-3])$/.exec(header);
     if (!m || !oidPattern.test(m[2]!)) return null;
-    return { path: name, mode: m[1]!, oid: m[2]!, stage: m[3]! };
+    if (!representable) return "unrepresentable";
+    return { path: name!, mode: m[1]!, oid: m[2]!, stage: m[3]! };
   }
   const m = /^(\d{6}) (blob|commit) ([a-f0-9]+)\s+(\d+|-)\s*$/.exec(header);
   if (!m || !oidPattern.test(m[3]!)) return null;
   const size = m[4] === "-" ? undefined : Number(m[4]);
   if (size !== undefined && !Number.isSafeInteger(size)) return null;
-  return { path: name, mode: m[1]!, oid: m[3]!, ...(size === undefined ? {} : { size }) };
+  if (!representable) return "unrepresentable";
+  return { path: name!, mode: m[1]!, oid: m[3]!, ...(size === undefined ? {} : { size }) };
 }
 
 interface SizedRecord {
@@ -209,6 +213,10 @@ async function collectGit(target: string, surface: "staged" | "committed", budge
     }
     const record = parseRecord(list.output.subarray(start, end), surface);
     start = end + 1;
+    if (record === "unrepresentable") {
+      skipped.push({ path: ".", scope: "unrepresentable", reason: "Git entry name cannot be represented in the supported path namespace" });
+      continue;
+    }
     if (!record) {
       skipped.push({ path: ".", scope: "surface", reason: "Unsupported Git record" });
       continue;

@@ -121,7 +121,7 @@ export async function collectFilesystem(
         }
         const relative = prefix ? prefix + "/" + item.name : item.name;
         if (!validPath(relative)) {
-          skipped.push({ path: prefix || ".", scope: "subtree", reason: "Unsupported file name" });
+          skipped.push({ path: prefix || ".", scope: "unrepresentable", reason: "Entry name cannot be represented in the supported path namespace" });
           continue;
         }
         const file = path.join(directory, item.name);

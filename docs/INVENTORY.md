@@ -32,7 +32,10 @@ inherited Git environment overrides and automatic remote fetching are
 disabled, and the filesystem-monitor hook is disabled. A trusted installed
 Git and local repository metadata are assumed. Unborn HEAD is an empty
 committed snapshot. NUL-delimited paths preserve UTF-8 whitespace and
-non-ASCII names. Merge conflicts and unsupported records are disclosed.
+non-ASCII names. Merge conflicts and unsupported records are disclosed. Validly framed records
+with unrepresentable names are distinguished from malformed records. Such names
+cannot establish presence of supported paths; other valid paths retain their
+presence evidence. The inventory is still incomplete.
 Submodules and links are not traversed. Git commands have bounded output and time. Object metadata and raw blob
 contents are read in finite batches (at most 128 objects, with a separate
 output budget); response identity, type, lengths and binary framing are
@@ -41,7 +44,9 @@ checked before accepting bytes. There is no per-file process fallback.
 Archives use tar 8.1.3's entry iterator in strict mode, never extraction.
 Only plain tar and gzip-compressed tar are supported. The default npm layout
 requires the package/ prefix; raw layout must be selected explicitly by the
-caller. Ambiguous names, duplicate normalized paths, incompatible entry
+caller. Raw root directory entries and repeated leading ./ prefixes are
+accepted; contiguous regular-file entries are read within the same limits.
+Ambiguous names, duplicate normalized paths, incompatible entry
 hierarchies, malformed input, and nonzero trailing bytes invalidate the
 archive. Oversized regular entries remain listed, but their contents are
 unavailable. Non-regular entries are not followed. No claims are made about

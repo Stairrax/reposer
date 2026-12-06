@@ -17,7 +17,7 @@ const broad: RuleExplanation = {
 };
 
 function mightHideManifest(inv: SurfaceInventory): boolean {
-  return inv.skippedUnintentionally.length > 0 ||
+  return inv.skippedUnintentionally.some(s => s.scope !== "unrepresentable") ||
     inv.skippedByPolicy.some(s => s.scope === "surface" || s.path === "package.json" ||
       (s.scope === "subtree" && s.path === "."));
 }
