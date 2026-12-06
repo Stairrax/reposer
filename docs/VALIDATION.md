@@ -99,3 +99,30 @@ assignments. It is not an independent holdout; both earlier datasets are unchang
 The R3/R4 regression set is evaluated separately with `npm run evaluate -- --r34`.
 It covers simple Dockerfile ENV syntax, filename scoping and passphrase names,
 with positive and negative synthetic examples. Previous datasets are unchanged.
+
+## Isolated memory and failure tests
+
+Run each mode in a separate process:
+
+```sh
+npm run benchmark:memory -- local 500
+npm run benchmark:memory -- git 500
+npm run benchmark:memory -- full 500
+```
+
+All modes use 100 synthetic files; Git mode scans index and HEAD. The original
+default remains 100 full scans. Samples settle the event loop around two GC
+calls and record active resource type counts. These counts are observations,
+not proof that every resource has been released. The three extended profiles
+run independently on Linux CI; Windows can be tested locally with the same
+commands. No hard RSS threshold or leak verdict is inferred.
+
+Seeded framing tests generate 256 Git batches with synthetic binary data and
+24 small tar bodies, exercise valid frames and known-invalid mutations, and
+identify reproducible seeds. This is a bounded regression-oriented fuzz test,
+not exhaustive coverage of the tar implementation or Git protocol. Failure
+tests cover unavailable Git, a deliberately slow local fixture command
+(POSIX only), output caps, stale file metadata and missing files. The timeout
+fixture is a process created solely by the test and is not repository code.
+Cross-UID ownership rejection and hostile concurrent mutation still require
+separate integration environments.

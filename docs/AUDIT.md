@@ -41,4 +41,8 @@ R3 adds a filename-scoped check for simple unquoted Dockerfile ENV assignments.
 R4 recognizes passphrase endings with the same metadata precision policy.
 Both are covered by a separate synthetic regression dataset. Full Dockerfile
 parsing and multiline or expanded values remain outside this heuristic.
-R5 remains testing backlog. R6 needs no code change.
+R5 adds seeded framing regressions, explicit local failure scenarios, and
+independent 500-scan memory profiles. Git header decoding now preserves high
+bits rather than masking them during validation. POSIX command timeout tests
+use a controlled local fixture. Cross-UID ownership, further platform-specific
+failure injection and exhaustive fuzzing remain backlog. R6 needs no code change.
