@@ -1,0 +1,27 @@
+# Initial rule scope
+
+The initial scan is entirely local. Secret rules use a small set of format
+heuristics on regular, valid UTF-8 text without NUL bytes. Binary and other
+encodings and non-regular entries are disclosed policy exclusions. No attempt
+is made to validate credentials, decode arbitrary embedded formats or claim
+that every secret is detectable. Matching values and their hashes are never
+written to reports. Names, file paths and locations are retained, so reports
+can still contain sensitive metadata.
+
+Filename rules treat local sensitive names as informational, and candidate
+distribution-surface names as medium risk. Common .env templates do not trigger
+the filename rule but still undergo the text rule. Name matches and token-like
+matches are candidates to inspect, not proof of compromise.
+
+The configuration rule checks only package.json at the root of each surface.
+It distinguishes absent, inaccessible and malformed manifests. It warns on
+missing or obviously broad files allowlists. It does not reimplement npm's
+packaging rules, run lifecycle scripts, or infer actual archive contents.
+Inspect a separately prepared archive to establish its observed inventory.
+
+A shared budget caps findings at 10,000. If an applicable check cannot complete,
+its status is partial or error, and observed findings are retained. The complete
+flag describes the declared scope, including policy exclusions, not the
+absence of every possible vulnerability. Unexpected tool failures take exit 3;
+otherwise findings at the threshold take 1, incomplete checks take 2, and
+complete checks below the threshold take 0.

@@ -38,6 +38,12 @@ export interface RuleCoverage {
   readonly filesSkippedUnintentionally: number;
 }
 
+export interface RuleSkip {
+  readonly path: string;
+  readonly kind: "policy" | "unintentional";
+  readonly reason: string;
+}
+
 export interface CheckResult {
   readonly ruleId: string;
   readonly surface: Surface;
@@ -46,6 +52,7 @@ export interface CheckResult {
   readonly reason?: string;
   readonly coverage: RuleCoverage;
   readonly durationMs: number;
+  readonly skipped?: readonly RuleSkip[];
 }
 
 export interface InventoryEntry {
@@ -146,6 +153,7 @@ export interface ScanReport {
   readonly finishedAt: string;
   readonly target: string;
   readonly requestedSurfaces: readonly Surface[];
+  readonly warnings: readonly string[];
   readonly checks: readonly CheckResult[];
   readonly exposure: ExposureMatrix;
   readonly summary: ReportSummary;

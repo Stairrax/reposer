@@ -44,5 +44,5 @@ how every other archive consumer interprets an archive. Archive parsing,
 memory behavior and filesystem race resistance require further review before
 release.
 
-The CLI and actual security rules are the next milestone; this phase does not
-yet produce a complete security audit.
+The initial CLI and rules are available in the development preview. They are
+limited to the explicitly documented checks; no full security audit is claimed.

@@ -5,8 +5,7 @@
 The four surfaces are local, staged (the complete Git index), committed (one
 committed snapshot, not Git history), and artifact (an explicitly supplied
 archive, not a claim about a published package). Reposer does not execute
-scanned code, follow symlinks, or upload source contents. Collectors implement these policies within the documented input limits; the
-CLI is subsequent work. See [inventory limits](INVENTORY.md).
+scanned code, follow symlinks, or upload source contents. Collectors and the initial CLI implement these policies within the documented input limits. See [inventory limits](INVENTORY.md).
 
 ## Completeness
 
@@ -57,7 +56,7 @@ committed snapshot, not to all history or to the actual published registry.
 
 Priority: 3 (tool/invocation error) > 1 (finding meets threshold) > 2
 (incomplete scan) > 0 (complete, below threshold). Invocation errors before
-a report exists are handled by the future CLI. A finding is not erased by
+a report exists are handled by the CLI. A finding is not erased by
 incomplete coverage. An unexpected internal failure remains a tool error
 even if other checks can continue. Expected missing Git, unreadable inputs
 and timeouts are incomplete checks, not internal failures.

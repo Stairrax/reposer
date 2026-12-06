@@ -4,6 +4,7 @@ export interface ScanLimits {
   readonly maxFileBytes: number;
   readonly maxContentBytes: number;
   readonly maxEntries: number;
+  readonly maxFindings: number;
   readonly maxDurationMs: number;
   readonly maxGitOutputBytes: number;
   readonly maxGitDurationMs: number;
@@ -15,6 +16,7 @@ export const DEFAULT_LIMITS: ScanLimits = Object.freeze({
   maxFileBytes: 2 * 1024 * 1024,
   maxContentBytes: 64 * 1024 * 1024,
   maxEntries: 50_000,
+  maxFindings: 10_000,
   maxDurationMs: 120_000,
   maxGitOutputBytes: 16 * 1024 * 1024,
   maxGitDurationMs: 30_000,
@@ -27,6 +29,7 @@ export class ScanBudget {
   readonly deadline: number;
   #entries = 0;
   #bytes = 0;
+  #findings = 0;
 
   constructor(overrides: Partial<ScanLimits> = {}) {
     const limits = { ...DEFAULT_LIMITS, ...overrides };
@@ -58,7 +61,13 @@ export class ScanBudget {
     return true;
   }
 
+  claimFinding(): boolean {
+    if (this.remainingMs === 0 || this.#findings >= this.limits.maxFindings) return false;
+    this.#findings++;
+    return true;
+  }
+
   get usage() {
-    return { entries: this.#entries, contentBytes: this.#bytes };
+    return { entries: this.#entries, contentBytes: this.#bytes, findings: this.#findings };
   }
 }
