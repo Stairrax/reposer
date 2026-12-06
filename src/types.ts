@@ -61,6 +61,7 @@ export interface InventoryEntry {
   readonly kind: EntryKind;
   readonly size?: number;
   readonly contentHash?: string;
+  readonly normalizedTextHash?: string;
 }
 
 export interface SkippedEntry {
@@ -119,7 +120,7 @@ export interface ScanOutcome {
 export interface ContentComparison {
   readonly from: Surface;
   readonly to: Surface;
-  readonly relation: "same" | "different" | "unknown";
+  readonly relation: "same" | "line-endings-only" | "different" | "unknown";
 }
 
 export interface ExposureRow {
@@ -146,6 +147,22 @@ export interface ReportSummary {
   readonly skippedSurfaces: Readonly<Partial<Record<Surface, string>>>;
 }
 
+export interface FindingGroup {
+  readonly rule: RuleExplanation;
+  readonly path: string;
+  readonly line?: number;
+  readonly column?: number;
+  readonly surfaces: readonly Surface[];
+  readonly occurrences: number;
+}
+
+export interface ScanMetrics {
+  readonly collectors: Readonly<Partial<Record<Surface, { durationMs: number; entries: number }>>>;
+  readonly rulesMs: number;
+  readonly analysisMs: number;
+  readonly totalMs: number;
+}
+
 export interface ScanReport {
   readonly schemaVersion: 1;
   readonly toolVersion: string;
@@ -156,6 +173,8 @@ export interface ScanReport {
   readonly warnings: readonly string[];
   readonly checks: readonly CheckResult[];
   readonly exposure: ExposureMatrix;
+  readonly findingGroups: readonly FindingGroup[];
+  readonly metrics: ScanMetrics;
   readonly summary: ReportSummary;
   readonly outcome: ScanOutcome;
 }

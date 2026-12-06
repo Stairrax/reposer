@@ -1,4 +1,4 @@
-import type { Finding, ScanReport } from "../types.js";
+import type { FindingGroup, ScanReport } from "../types.js";
 import { resolveExitCode } from "../scan/exit-code.js";
 
 export function safeText(value: string): string {
@@ -11,6 +11,8 @@ export function renderTerminal(report: ScanReport): string {
   for (const surface of report.requestedSurfaces) {
     const reason = report.summary.skippedSurfaces[surface];
     lines.push("  " + surface + ": " + (reason ? "INCOMPLETE — " + safeText(reason) : "INSPECTED"));
+    const timing = report.metrics.collectors[surface];
+    if (timing) lines.push("    " + timing.entries + " entries; " + timing.durationMs.toFixed(1) + " ms");
     const skipped = report.exposure.unchecked[surface];
     for (const [label, items] of [["policy", skipped.byPolicy], ["unintentional", skipped.unintentionally]] as const) {
       if (items.length) lines.push("    " + label + " inventory skips: " + items.length);
@@ -32,8 +34,8 @@ export function renderTerminal(report: ScanReport): string {
     if ((check.skipped?.length ?? 0) > 20) lines.push("    More skipped entries in JSON report");
   }
 
-  const grouped = new Map<string, Finding[]>();
-  for (const check of report.checks) for (const finding of check.findings) {
+  const grouped = new Map<string, FindingGroup[]>();
+  for (const finding of report.findingGroups) {
     const list = grouped.get(finding.rule.ruleId) ?? [];
     list.push(finding);
     grouped.set(finding.rule.ruleId, list);
@@ -46,10 +48,15 @@ export function renderTerminal(report: ScanReport): string {
     lines.push("    " + safeText(rule.explanation), "    Fix: " + safeText(rule.recommendation));
     for (const finding of findings) {
       const location = finding.line === undefined ? "" : ":" + finding.line + ":" + (finding.column ?? 1);
-      lines.push("    " + finding.surface + ":" + safeText(finding.path) + location);
+      lines.push("    [" + finding.surfaces.join(", ") + "] " + safeText(finding.path) + location + " (" + finding.occurrences + " occurrences)");
     }
   }
 
+  const comparisons = { same: 0, "line-endings-only": 0, different: 0, unknown: 0 };
+  for (const row of report.exposure.rows) for (const comparison of row.comparisons) comparisons[comparison.relation]++;
+  lines.push("", "Content comparisons", "  Byte-identical: " + comparisons.same,
+    "  LF/CRLF only (bytes differ): " + comparisons["line-endings-only"],
+    "  Other byte differences: " + comparisons.different, "  Unknown: " + comparisons.unknown);
   const interesting = report.exposure.rows.filter(row => row.notes.length > 0);
   if (interesting.length) {
     lines.push("", "Exposure transitions");
@@ -60,7 +67,8 @@ export function renderTerminal(report: ScanReport): string {
     if (interesting.length > 50) lines.push("  More transitions in JSON report");
   }
   for (const error of report.outcome.toolErrors) lines.push("Tool error: " + safeText(error.code));
-  lines.push("", "Summary", "  Findings: " + report.summary.findings,
+  lines.push("", "Summary", "  Findings: " + report.summary.findings + " occurrences at " + report.findingGroups.length + " rule/location groups",
+    "  Timing: " + report.metrics.totalMs.toFixed(1) + " ms total; " + report.metrics.rulesMs.toFixed(1) + " ms rules; " + report.metrics.analysisMs.toFixed(1) + " ms analysis",
     "  Complete: " + (report.outcome.complete ? "yes" : "no"),
     "  Fail-on: " + report.outcome.failOn,
     "  Threshold exceeded: " + (report.outcome.thresholdExceeded ? "yes" : "no"),

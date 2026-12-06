@@ -8,6 +8,12 @@ that every secret is detectable. Matching values and their hashes are never
 written to reports. Names, file paths and locations are retained, so reports
 can still contain sensitive metadata.
 
+A standalone or incomplete private-key marker (SEC-005) is medium risk;
+matching boundaries enclosing a plausible base64 body (SEC-002) are a
+critical candidate, not proof of a usable key. The bounded block heuristic
+may classify unusual or incomplete formats as marker-only. Test directories
+are not exempted. No key material or matching value is emitted.
+
 Filename rules treat local sensitive names as informational, and candidate
 distribution-surface names as medium risk. Common .env templates do not trigger
 the filename rule but still undergo the text rule. Name matches and token-like

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { spawnSync } from "node:child_process";
+import { spawnSync, execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { create } from "tar";
@@ -29,6 +29,8 @@ function cli(...args) {
 const check = (report, rule, surface = "local") =>
   report.checks.find(c => c.ruleId === rule && c.surface === surface);
 const synthetic = "abcdefghijklmnopqrstuvwx123456";
+const marker = "-----BEGIN PRIVATE KEY-----";
+const block = marker + "\n" + Buffer.from("synthetic fixture only, not key material").toString("base64") + "\n-----END PRIVATE KEY-----\n";
 
 test("empty local directory is complete with explicit non-applicable configuration rule", async t => {
   const dir = await fixture(t);
@@ -91,12 +93,12 @@ test("different findings retain their own rule, risk and location without export
     "header\nconst token = \"" + synthetic + "\";\n-----BEGIN PRIVATE KEY-----\n");
   const report = await runScan({ target: dir, surfaces: ["local"] });
   const findings = check(report, "secrets").findings;
-  assert.deepEqual(findings.map(f => f.rule.ruleId).sort(), ["SEC-002", "SEC-003"]);
+  assert.deepEqual(findings.map(f => f.rule.ruleId).sort(), ["SEC-003", "SEC-005"]);
   const assignment = findings.find(f => f.rule.ruleId === "SEC-003");
   assert.equal(assignment.line, 2);
   assert.equal(assignment.column, 16);
   const terminal = renderTerminal(report);
-  assert.match(terminal, /SEC-002 \[critical\]/);
+  assert.match(terminal, /SEC-005 \[medium\]/);
   assert.match(terminal, /SEC-003 \[high\]/);
   assert.ok(!terminal.includes(synthetic));
   assert.ok(!renderJson(report).includes(synthetic));
@@ -105,7 +107,7 @@ test("different findings retain their own rule, risk and location without export
 
 test("known finding keeps exit one when a Git surface is unavailable", async t => {
   const dir = await fixture(t);
-  await writeFile(path.join(dir, "fixture.txt"), "-----BEGIN PRIVATE KEY-----\n");
+  await writeFile(path.join(dir, "fixture.txt"), block);
   const result = cli("scan", dir, "--surface", "local", "--surface", "committed", "--format", "json");
   assert.equal(result.status, 1, result.stderr);
   const report = JSON.parse(result.stdout);
@@ -138,7 +140,7 @@ test("entry budget prevents claiming absent configuration", async t => {
 
 test("finding budget preserves existing findings and partial status", async t => {
   const dir = await fixture(t);
-  await writeFile(path.join(dir, "fixture.txt"), "-----BEGIN PRIVATE KEY-----\n-----BEGIN PRIVATE KEY-----\n");
+  await writeFile(path.join(dir, "fixture.txt"), block + block);
   const report = await runScan({ target: dir, surfaces: ["local"], limits: { maxFindings: 1 } });
   const result = check(report, "secrets");
   assert.equal(result.status, "partial");
@@ -243,4 +245,62 @@ test("terminal output escapes control characters in displayed paths", async t =>
   const output = renderTerminal({ ...report, target: "fixture\u001b[31m\nfake" });
   assert.ok(!output.includes("\u001b"));
   assert.match(output, /fixture\\u001b\[31m\\u000afake/);
+});
+
+test("isolated private key marker is a medium candidate, not critical", async t => {
+  const dir = await fixture(t);
+  await writeFile(path.join(dir, "fixture.txt"), marker + "\n");
+  const report = await runScan({ target: dir, surfaces: ["local"] });
+  const result = check(report, "secrets");
+  assert.equal(result.findings.length, 1);
+  assert.equal(result.findings[0].rule.ruleId, "SEC-005");
+  assert.equal(result.findings[0].rule.risk, "medium");
+  assert.equal(resolveExitCode(report.outcome), 0);
+});
+
+test("complete synthetic private key block remains a critical candidate", async t => {
+  const dir = await fixture(t);
+  await writeFile(path.join(dir, "fixture.txt"), block.replaceAll("\n", "\r\n"));
+  const report = await runScan({ target: dir, surfaces: ["local"] });
+  const result = check(report, "secrets");
+  assert.equal(result.findings.length, 1);
+  assert.equal(result.findings[0].rule.ruleId, "SEC-002");
+  assert.equal(result.findings[0].rule.risk, "critical");
+  assert.equal(resolveExitCode(report.outcome), 1);
+  assert.ok(!renderJson(report).includes(Buffer.from("synthetic fixture only, not key material").toString("base64")));
+});
+
+test("incomplete or mismatched blocks remain visible as candidates", async t => {
+  const dir = await fixture(t);
+  await writeFile(path.join(dir, "fixture.txt"), block.replace("END PRIVATE", "END RSA PRIVATE"));
+  const report = await runScan({ target: dir, surfaces: ["local"] });
+  assert.equal(check(report, "secrets").findings[0].rule.ruleId, "SEC-005");
+});
+
+test("findings are grouped by rule and location across surfaces without losing raw occurrences", async t => {
+  const dir = await fixture(t);
+  const git = (...args) => execFileSync("git", args, { cwd: dir, stdio: "pipe" });
+  git("init", "-q");
+  git("config", "user.name", "Fixture");
+  git("config", "user.email", "fixture@example.invalid");
+  git("config", "commit.gpgsign", "false");
+  git("config", "core.autocrlf", "false");
+  await writeFile(path.join(dir, "fixture.txt"), marker + "\n");
+  git("add", ".");
+  git("commit", "-qm", "fixture");
+  await writeFile(path.join(dir, "fixture.txt"), marker + "\r\n");
+  const report = await runScan({ target: dir });
+  assert.equal(report.outcome.complete, true);
+  assert.equal(report.summary.findings, 3);
+  assert.equal(report.findingGroups.length, 1);
+  assert.deepEqual(report.findingGroups[0].surfaces, ["local", "staged", "committed"]);
+  assert.equal(report.findingGroups[0].occurrences, 3);
+  assert.equal(report.exposure.rows[0].comparisons[0].relation, "line-endings-only");
+  assert.match(renderTerminal(report), /\[local, staged, committed\]/);
+  for (const surface of report.requestedSurfaces) {
+    assert.ok(report.metrics.collectors[surface].durationMs >= 0);
+    assert.equal(report.metrics.collectors[surface].entries, 1);
+  }
+  assert.ok(report.metrics.totalMs >= report.metrics.rulesMs);
+  assert.ok(report.metrics.analysisMs >= 0);
 });

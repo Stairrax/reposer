@@ -15,7 +15,11 @@ function compare(from: InventoryEntry, to: InventoryEntry): ContentComparison["r
   const digest = /^[a-f0-9]{64}$/;
   if (!from.contentHash || !to.contentHash ||
       !digest.test(from.contentHash) || !digest.test(to.contentHash)) return "unknown";
-  return from.contentHash === to.contentHash ? "same" : "different";
+  if (from.contentHash === to.contentHash) return "same";
+  if (from.normalizedTextHash && to.normalizedTextHash &&
+      digest.test(from.normalizedTextHash) && digest.test(to.normalizedTextHash) &&
+      from.normalizedTextHash === to.normalizedTextHash) return "line-endings-only";
+  return "different";
 }
 
 export function buildExposureMatrix(
@@ -74,6 +78,7 @@ export function buildExposureMatrix(
       } else {
         const relation = comparisons.find(c => c.from === "committed" && c.to === "artifact")?.relation;
         if (relation === "different") notes.push("Artifact bytes differ from the committed snapshot.");
+        if (relation === "line-endings-only") notes.push("Artifact bytes differ from the committed snapshot only in LF/CRLF line endings.");
         if (relation === "unknown") notes.push("Artifact and committed content could not be compared.");
       }
     }

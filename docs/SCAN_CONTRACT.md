@@ -46,11 +46,23 @@ establish absence. Known entries remain present even when their content was
 not inspected. A policy-excluded subtree has unknown presence for unobserved
 paths below it. A known symlink is an entry but its target is not read.
 
-Content relations are same, different or unknown for pairs of present regular
-files. Only comparable SHA-256 digests of the actual bytes establish equality;
+Content relations are same, line-endings-only, different or unknown for pairs
+of present regular files. Only comparable SHA-256 digests of the actual bytes
+establish byte equality. A separate digest of valid UTF-8 text without NUL
+bytes, with CRLF converted to LF (and all other bytes preserved), establishes
+the line-endings-only relation, which is still a byte difference;
 Git object IDs are not byte digests. Entry-kind changes are separately noted.
 The matrix never exports these digests. It compares a supplied archive to a
 committed snapshot, not to all history or to the actual published registry.
+
+## Findings and timing
+
+Raw check findings remain authoritative for risk totals and exit codes.
+Finding groups combine equal rule ID, risk, path and location across surfaces
+for presentation; this does not assert that underlying secret values are equal.
+Metrics record collector wall time and entry counts, rule and analysis wall
+time, and total measured scan time (after argument normalization and before
+serialization). These measurements are not hard time limits.
 
 ## Exit codes
 

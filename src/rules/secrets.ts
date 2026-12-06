@@ -7,6 +7,44 @@ interface Pattern {
   rule: RuleExplanation;
   expression: RegExp;
   group?: number;
+  classify?: (text: string, match: RegExpMatchArray) => RuleExplanation;
+}
+
+const privateBlock: RuleExplanation = {
+  ruleId: "SEC-002", title: "Private key block candidate", category: "secret", risk: "critical",
+  explanation: "Matching private-key boundaries enclose a plausible encoded body. The scanner has not established that the key is usable.",
+  recommendation: "Inspect privately, exclude real private keys from distributed files and rotate any exposed key.",
+};
+
+const privateMarker: RuleExplanation = {
+  ruleId: "SEC-005", title: "Isolated or incomplete private key marker", category: "secret", risk: "medium",
+  explanation: "A private-key boundary was found without a supported complete encoded block. It may be a fixture, documentation or incomplete key material.",
+  recommendation: "Review privately; do not treat a marker alone as proof of a leaked key.",
+};
+
+function classifyPrivateKey(text: string, match: RegExpMatchArray): RuleExplanation {
+  const end = match.index! + match[0].length;
+  const label = match[1];
+  if (!label || (text[end] !== "\n" && text.slice(end, end + 2) !== "\r\n")) return privateMarker;
+  const limit = Math.min(text.length, end + 65_536);
+  let cursor = end + (text[end] === "\r" ? 2 : 1);
+  let encoded = 0;
+  let padded = false;
+  const footer = "-----END " + label + "-----";
+  while (cursor < limit) {
+    const next = text.indexOf("\n", cursor);
+    const lineEnd = next === -1 ? text.length : next;
+    if (lineEnd > limit || lineEnd - cursor > 1024) return privateMarker;
+    const line = text.slice(cursor, lineEnd).replace(/\r$/, "");
+    if (line === footer) {
+      return encoded >= 32 && encoded % 4 === 0 ? privateBlock : privateMarker;
+    }
+    if (padded || !/^[A-Za-z0-9+/]+={0,2}$/.test(line)) return privateMarker;
+    encoded += line.length;
+    padded = line.endsWith("=");
+    cursor = lineEnd + 1;
+  }
+  return privateMarker;
 }
 
 const patterns: readonly Pattern[] = [
@@ -19,12 +57,9 @@ const patterns: readonly Pattern[] = [
     expression: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/gd,
   },
   {
-    rule: {
-      ruleId: "SEC-002", title: "Private key marker", category: "secret", risk: "critical",
-      explanation: "A private-key PEM marker was found. The scanner has not validated whether a complete or usable key is present.",
-      recommendation: "Inspect privately, exclude real private keys from distributed files and rotate any exposed key.",
-    },
-    expression: /-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----/gd,
+    rule: privateMarker,
+    expression: /-----BEGIN ((?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY)-----/gd,
+    classify: classifyPrivateKey,
   },
   {
     rule: {
@@ -90,7 +125,7 @@ export async function runSecretsRule(inv: SurfaceInventory, budget: ScanBudget):
           }
           cursor++;
         }
-        if (!run.add({ rule: pattern.rule, surface: inv.surface, path: entry.path,
+        if (!run.add({ rule: pattern.classify?.(text, match) ?? pattern.rule, surface: inv.surface, path: entry.path,
           line, column: start - lastNewline })) {
           complete = false;
           break;

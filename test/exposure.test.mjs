@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildExposureMatrix } from "../dist/analysis/exposure.js";
+import { withContent } from "../dist/inventory/shared.js";
 
 const reader = { async read() { return { status: "unavailable", reason: "fixture" }; } };
 const entry = (surface, path = "example.txt", extra = {}) => ({ surface, path, kind: "file", ...extra });
@@ -90,4 +91,25 @@ test("local-only requires confirmed absence on every other surface", () => {
   const row = matrix([inventory("local", [entry("local")]), inventory("staged"),
     inventory("committed"), inventory("artifact")]).rows[0];
   assert.match(row.notes.join(" "), /Present only/);
+});
+
+test("CRLF-only difference remains distinct from byte identity and real changes", () => {
+  const from = (surface, content) => inventory(surface, [withContent(entry(surface), {
+    status: "read", data: Buffer.from(content),
+  })]);
+  const report = matrix([from("local", "\ufefffirst\r\nsecond\r\n"),
+    from("committed", "\ufefffirst\nsecond\n"), from("artifact", "first\nsecond\n")]);
+  assert.deepEqual(report.rows[0].comparisons.map(c => c.relation),
+    ["line-endings-only", "different", "different"]);
+  for (const inv of [from("local", "a\r\nb"), from("committed", "a\nb")]) {
+    assert.ok(!JSON.stringify(report).includes(inv.entries[0].normalizedTextHash));
+  }
+});
+
+test("binary and lone carriage return differences are not classified as LF/CRLF-only", () => {
+  for (const [a, b] of [["a\rb", "a\nb"], ["a\u0000\r\n", "a\u0000\n"]]) {
+    const entries = [withContent(entry("local"), { status: "read", data: Buffer.from(a) }),
+      withContent(entry("committed"), { status: "read", data: Buffer.from(b) })];
+    assert.equal(matrix(entries.map(e => inventory(e.surface, [e]))).rows[0].comparisons[0].relation, "different");
+  }
 });

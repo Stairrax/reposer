@@ -1,4 +1,6 @@
 import { lstat, readFile } from "node:fs/promises";
+import { performance } from "node:perf_hooks";
+import { groupFindings } from "./analysis/findings.js";
 import { SURFACES, RISK_ORDER, type CheckResult, type ScanReport, type RiskLevel, type Surface, type SurfaceInventory, type ToolError } from "./types.js";
 import { ScanBudget, type ScanLimits } from "./scan/budget.js";
 import { buildScanPlan } from "./scan/plan.js";
@@ -85,12 +87,15 @@ function skippedCheck(ruleId: string, inv: SurfaceInventory, reason: string): Ch
 export async function runScan(opts: ScanOptions): Promise<ScanReport> {
   const { surfaces, failOn, warnings, layout, budget } = await normalize(opts);
   const startedAt = new Date().toISOString();
+  const scanStart = performance.now();
   const version = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")).version as string;
   const plan = buildScanPlan(surfaces, rules.map(([id]) => id));
   const inventories: SurfaceInventory[] = [];
   const errors: ToolError[] = [];
   const checks: CheckResult[] = [];
+  const collectors: Partial<Record<Surface, { durationMs: number; entries: number }>> = {};
   for (const surface of surfaces) {
+    const collectorStart = performance.now();
     try {
       const inventory = surface === "local" ? await collectFilesystem(opts.target, budget) :
         surface === "staged" ? await collectGitIndex(opts.target, budget) :
@@ -101,7 +106,9 @@ export async function runScan(opts: ScanOptions): Promise<ScanReport> {
       errors.push({ code: "COLLECTOR_FAILURE", surface });
       inventories.push(emptyInventory(surface, "Internal collector failure"));
     }
+    collectors[surface] = { durationMs: performance.now() - collectorStart, entries: inventories.at(-1)!.entries.length };
   }
+  const rulesStart = performance.now();
   for (const inv of inventories) {
     for (const [id, rule] of rules) {
       if (inv.unavailableReason !== undefined) {
@@ -116,8 +123,11 @@ export async function runScan(opts: ScanOptions): Promise<ScanReport> {
       }
     }
   }
+  const rulesMs = performance.now() - rulesStart;
+  const analysisStart = performance.now();
   const outcome = buildScanOutcome({ plan, inventories, checks, failOn, toolErrors: errors });
   const exposure = buildExposureMatrix(inventories, surfaces);
+  const findingGroups = groupFindings(checks);
   const byRisk: Record<RiskLevel, number> = { info: 0, low: 0, medium: 0, high: 0, critical: 0 };
   for (const check of checks) for (const finding of check.findings) byRisk[finding.rule.risk]++;
   const inspectedSurfaces: Surface[] = [];
@@ -129,7 +139,8 @@ export async function runScan(opts: ScanOptions): Promise<ScanReport> {
   }
   return {
     schemaVersion: 1, toolVersion: version, startedAt, finishedAt: new Date().toISOString(),
-    target: opts.target, requestedSurfaces: surfaces, warnings, checks, exposure,
+    target: opts.target, requestedSurfaces: surfaces, warnings, checks, exposure, findingGroups,
+    metrics: { collectors, rulesMs, analysisMs: performance.now() - analysisStart, totalMs: performance.now() - scanStart },
     summary: { findings: checks.reduce((sum, check) => sum + check.findings.length, 0),
       byRisk, inspectedSurfaces, skippedSurfaces },
     outcome,

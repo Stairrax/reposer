@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { TextDecoder } from "node:util";
 import type { ContentReadResult, InventoryEntry, SkippedEntry, Surface, SurfaceInventory } from "../types.js";
 
 export function validPath(path: string): boolean {
@@ -46,6 +47,18 @@ export function digest(data: Uint8Array): string {
   return createHash("sha256").update(data).digest("hex");
 }
 
+const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
 export function withContent(entry: InventoryEntry, result: ContentReadResult): InventoryEntry {
-  return result.status === "read" ? { ...entry, contentHash: digest(result.data) } : entry;
+  if (result.status !== "read") return entry;
+  const contentHash = digest(result.data);
+  if (result.data.includes(0)) return { ...entry, contentHash };
+  try {
+    const text = decoder.decode(result.data);
+    const normalized = text.replace(/\r\n/g, "\n");
+    const normalizedTextHash = text === normalized ? contentHash : digest(Buffer.from(normalized, "utf8"));
+    return { ...entry, contentHash, normalizedTextHash };
+  } catch {
+    return { ...entry, contentHash };
+  }
 }
