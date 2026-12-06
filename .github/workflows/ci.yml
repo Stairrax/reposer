@@ -17,4 +17,7 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Record generated lockfile
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: node -e "console.log('LOCKFILE:' + JSON.stringify(JSON.parse(require('node:fs').readFileSync('package-lock.json','utf8'))))"
       - run: npm run check

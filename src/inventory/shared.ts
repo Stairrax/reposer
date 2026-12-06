@@ -8,11 +8,11 @@ export function validPath(path: string): boolean {
     path.split("/").every(part => part !== "" && part !== "." && part !== "..");
 }
 
-export function unavailable(reason: string): ContentReadResult {
+export function unavailable(reason: string): { status: "unavailable"; reason: string } {
   return { status: "unavailable", reason };
 }
 
-export function policySkip(reason: string): ContentReadResult {
+export function policySkip(reason: string): { status: "policy-skip"; reason: string } {
   return { status: "policy-skip", reason };
 }
 
