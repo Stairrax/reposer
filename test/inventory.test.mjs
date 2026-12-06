@@ -247,3 +247,60 @@ test("invalid or raised resource caps are rejected", () => {
   assert.throws(() => new ScanBudget({ maxEntries: 0 }));
   assert.throws(() => new ScanBudget({ maxFileBytes: Number.MAX_SAFE_INTEGER }));
 });
+
+test("batch Git reads preserve byte framing and bound the number of subprocesses", async t => {
+  const dir = await repository(t);
+  const files = new Map();
+  for (let i = 0; i < 140; i++) {
+    const name = "fixture-" + i + ".bin";
+    const bytes = i === 0 ? Buffer.alloc(0) : Buffer.from([i, 0, 10, 13, 255, 10]);
+    files.set(name, bytes);
+    await writeFile(path.join(dir, name), bytes);
+  }
+  git(dir, "add", ".");
+  git(dir, "commit", "-qm", "batch fixture");
+  for (const collect of [collectGitIndex, collectGitTree]) {
+    const budget = new ScanBudget();
+    const inv = await collect(dir, budget);
+    assert.equal(inv.unavailableReason, undefined);
+    assert.deepEqual(inv.skippedUnintentionally, []);
+    assert.equal(inv.entries.length, files.size);
+    for (const [name, expected] of files) {
+      const result = await inv.reader.read(name);
+      assert.equal(result.status, "read");
+      assert.deepEqual(Buffer.from(result.data), expected);
+    }
+    assert.ok(budget.usage.gitCommands <= 8, "Unexpected per-file Git subprocesses");
+  }
+});
+
+test("Git batches split at the output limit without losing file contents", async t => {
+  const dir = await repository(t);
+  const data = Buffer.alloc(3000, 65);
+  for (let i = 0; i < 8; i++) await writeFile(path.join(dir, "file-" + i), data);
+  git(dir, "add", ".");
+  git(dir, "commit", "-qm", "output limit fixture");
+  const budget = new ScanBudget({ maxGitOutputBytes: 4096 });
+  const inv = await collectGitIndex(dir, budget);
+  assert.equal(inv.entries.length, 8);
+  for (const entry of inv.entries) {
+    const result = await inv.reader.read(entry.path);
+    assert.equal(result.status, "read");
+    assert.deepEqual(Buffer.from(result.data), data);
+  }
+});
+
+test("Git batch content budget is still enforced per inventory entry", async t => {
+  const dir = await repository(t);
+  await writeFile(path.join(dir, "a.txt"), "1234");
+  await writeFile(path.join(dir, "b.txt"), "1234");
+  git(dir, "add", ".");
+  git(dir, "commit", "-qm", "content limit fixture");
+  const budget = new ScanBudget({ maxContentBytes: 4 });
+  const inv = await collectGitIndex(dir, budget);
+  assert.equal(inv.entries.length, 2);
+  const reads = await Promise.all(inv.entries.map(e => inv.reader.read(e.path)));
+  assert.equal(reads.filter(r => r.status === "read").length, 1);
+  assert.equal(reads.filter(r => r.status === "unavailable").length, 1);
+  assert.equal(budget.usage.contentBytes, 4);
+});

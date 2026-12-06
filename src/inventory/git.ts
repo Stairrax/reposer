@@ -13,7 +13,7 @@ type GitResult =
   | { ok: true; output: Buffer }
   | { ok: false; code: number | string | null | undefined };
 
-function git(cwd: string, args: string[], budget: ScanBudget, maxBuffer = budget.limits.maxGitOutputBytes): Promise<GitResult> {
+function git(cwd: string, args: string[], budget: ScanBudget, maxBuffer = budget.limits.maxGitOutputBytes, input?: string): Promise<GitResult> {
   const timeout = Math.min(budget.remainingMs, budget.limits.maxGitDurationMs);
   if (timeout === 0) return Promise.resolve({ ok: false, code: "deadline" });
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith("GIT_")));
@@ -27,12 +27,15 @@ function git(cwd: string, args: string[], budget: ScanBudget, maxBuffer = budget
     GIT_NO_REPLACE_OBJECTS: "1",
     LC_ALL: "C",
   });
+  budget.recordGitCommand();
   return new Promise(resolve => {
-    execFile("git", ["--no-pager", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "protocol.allow=never", ...args],
+    const child = execFile("git", ["--no-pager", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "protocol.allow=never", ...args],
       { cwd, env, encoding: "buffer", timeout, maxBuffer, windowsHide: true },
       (err, stdout) => {
         resolve(err ? { ok: false, code: err.code } : { ok: true, output: stdout });
       });
+    child.stdin?.on("error", () => {});
+    child.stdin?.end(input);
   });
 }
 
@@ -75,19 +78,93 @@ function parseRecord(record: Buffer, surface: "staged" | "committed"): GitRecord
   return { path: name, mode: m[1]!, oid: m[3]!, ...(size === undefined ? {} : { size }) };
 }
 
-async function readBlob(root: string, record: GitRecord, budget: ScanBudget): Promise<ContentReadResult> {
-  let size = record.size;
-  if (size === undefined) {
-    const result = await git(root, ["cat-file", "-s", record.oid], budget, 1024);
-    if (!result.ok) return unavailable("Git object size unavailable");
-    const text = result.output.toString("ascii").trim();
-    if (!/^\d+$/.test(text)) return unavailable("Invalid Git object size");
-    size = Number(text);
+interface SizedRecord {
+  record: GitRecord;
+  size: number;
+}
+
+const headerAllowance = 128;
+
+function objectInput(records: readonly GitRecord[]): string {
+  return records.map(record => record.oid + "\n").join("");
+}
+
+function parseSizes(output: Buffer, records: readonly GitRecord[]): (SizedRecord | null)[] | null {
+  const lines = output.toString("ascii").split("\n");
+  if (lines.pop() !== "" || lines.length !== records.length) return null;
+  return records.map((record, i) => {
+    const line = lines[i]!;
+    if (line === record.oid + " missing") return null;
+    const match = /^(\S+) blob (\d+)$/.exec(line);
+    if (!match || match[1] !== record.oid) return null;
+    const size = Number(match[2]);
+    if (!Number.isSafeInteger(size) || size < 0 ||
+        (record.size !== undefined && size !== record.size)) return null;
+    return { record, size };
+  });
+}
+
+function parseBlobs(output: Buffer, records: readonly SizedRecord[]): Buffer[] | null {
+  const result: Buffer[] = [];
+  let cursor = 0;
+  for (const { record, size } of records) {
+    const newline = output.indexOf(10, cursor);
+    if (newline < 0 || newline - cursor >= headerAllowance) return null;
+    const header = output.toString("ascii", cursor, newline);
+    if (header !== record.oid + " blob " + size) return null;
+    const start = newline + 1;
+    const end = start + size;
+    if (end >= output.length || output[end] !== 10) return null;
+    result.push(output.subarray(start, end));
+    cursor = end + 1;
   }
-  if (!budget.claimContent(size)) return unavailable("Git object exceeds content budget");
-  const result = await git(root, ["cat-file", "blob", record.oid], budget, budget.limits.maxFileBytes + 1);
-  if (!result.ok || result.output.length !== size) return unavailable("Git blob unavailable or inconsistent");
-  return { status: "read", data: result.output };
+  return cursor === output.length ? result : null;
+}
+
+async function readBlobs(root: string, records: readonly GitRecord[], budget: ScanBudget): Promise<Map<string, ContentReadResult>> {
+  const contents = new Map<string, ContentReadResult>();
+  const outputLimit = budget.limits.maxGitOutputBytes;
+  const batchSize = Math.min(128, Math.floor(outputLimit / headerAllowance));
+  if (batchSize < 1) return contents;
+
+  for (let offset = 0; offset < records.length; offset += batchSize) {
+    if (budget.remainingMs === 0) break;
+    const group = records.slice(offset, offset + batchSize);
+    const metadata = await git(root, ["cat-file", "--batch-check"], budget, outputLimit, objectInput(group));
+    const sized = metadata.ok ? parseSizes(metadata.output, group) : null;
+    if (!sized) continue;
+
+    let pending: SizedRecord[] = [];
+    let pendingBytes = 0;
+    async function flush(): Promise<void> {
+      if (!pending.length) return;
+      const batch = pending;
+      const limit = pendingBytes;
+      pending = [];
+      pendingBytes = 0;
+      const response = await git(root, ["cat-file", "--batch"], budget, limit,
+        objectInput(batch.map(item => item.record)));
+      const blobs = response.ok ? parseBlobs(response.output, batch) : null;
+      if (!blobs) return;
+      for (let i = 0; i < batch.length; i++) {
+        contents.set(batch[i]!.record.path, { status: "read", data: Buffer.from(blobs[i]!) });
+      }
+    }
+
+    for (const item of sized) {
+      if (!item) continue;
+      const cost = item.size + headerAllowance;
+      if (cost > outputLimit || !budget.claimContent(item.size)) {
+        contents.set(item.record.path, unavailable("Git object exceeds content or output budget"));
+        continue;
+      }
+      if (pendingBytes + cost > outputLimit) await flush();
+      pending.push(item);
+      pendingBytes += cost;
+    }
+    await flush();
+  }
+  return contents;
 }
 
 async function committedListing(root: string, budget: ScanBudget): Promise<GitResult> {
@@ -152,7 +229,8 @@ async function collectGit(target: string, surface: "staged" | "committed", budge
   }
 
   const entries: InventoryEntry[] = [];
-  const contents = new Map<string, ContentReadResult>();
+  const regular = [...records.values()].filter(record => record.mode === "100644" || record.mode === "100755");
+  const contents = await readBlobs(root, regular, budget);
   for (const record of records.values()) {
     const kind = record.mode === "120000" ? "symlink" :
       record.mode === "100644" || record.mode === "100755" ? "file" : "other";
@@ -163,7 +241,7 @@ async function collectGit(target: string, surface: "staged" | "committed", budge
       result = policySkip("Git link or non-regular entry not followed");
       policy.push({ path: record.path, reason: result.reason });
     } else {
-      result = await readBlob(root, record, budget);
+      result = contents.get(record.path) ?? unavailable("Git blob unavailable, inconsistent or command budget reached");
     }
     entries.push(withContent(entry, result));
     contents.set(record.path, result);

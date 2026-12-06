@@ -12,7 +12,8 @@ export function renderTerminal(report: ScanReport): string {
     const reason = report.summary.skippedSurfaces[surface];
     lines.push("  " + surface + ": " + (reason ? "INCOMPLETE — " + safeText(reason) : "INSPECTED"));
     const timing = report.metrics.collectors[surface];
-    if (timing) lines.push("    " + timing.entries + " entries; " + timing.durationMs.toFixed(1) + " ms");
+    if (timing) lines.push("    " + timing.entries + " entries; " + timing.durationMs.toFixed(1) + " ms" +
+      (timing.gitCommands ? "; " + timing.gitCommands + " Git commands" : ""));
     const skipped = report.exposure.unchecked[surface];
     for (const [label, items] of [["policy", skipped.byPolicy], ["unintentional", skipped.unintentionally]] as const) {
       if (items.length) lines.push("    " + label + " inventory skips: " + items.length);

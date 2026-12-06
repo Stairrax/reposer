@@ -157,7 +157,7 @@ export interface FindingGroup {
 }
 
 export interface ScanMetrics {
-  readonly collectors: Readonly<Partial<Record<Surface, { durationMs: number; entries: number }>>>;
+  readonly collectors: Readonly<Partial<Record<Surface, { durationMs: number; entries: number; gitCommands: number }>>>;
   readonly rulesMs: number;
   readonly analysisMs: number;
   readonly totalMs: number;

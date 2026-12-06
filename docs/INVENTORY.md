@@ -29,9 +29,10 @@ disabled, and the filesystem-monitor hook is disabled. A trusted installed
 Git and local repository metadata are assumed. Unborn HEAD is an empty
 committed snapshot. NUL-delimited paths preserve UTF-8 whitespace and
 non-ASCII names. Merge conflicts and unsupported records are disclosed.
-Submodules and links are not traversed. Git commands have bounded output
-and time; the initial implementation uses per-blob subprocesses, not a
-long-lived batch reader.
+Submodules and links are not traversed. Git commands have bounded output and time. Object metadata and raw blob
+contents are read in finite batches (at most 128 objects, with a separate
+output budget); response identity, type, lengths and binary framing are
+checked before accepting bytes. There is no per-file process fallback.
 
 Archives use tar 8.1.3's entry iterator in strict mode, never extraction.
 Only plain tar and gzip-compressed tar are supported. The default npm layout

@@ -93,9 +93,10 @@ export async function runScan(opts: ScanOptions): Promise<ScanReport> {
   const inventories: SurfaceInventory[] = [];
   const errors: ToolError[] = [];
   const checks: CheckResult[] = [];
-  const collectors: Partial<Record<Surface, { durationMs: number; entries: number }>> = {};
+  const collectors: Partial<Record<Surface, { durationMs: number; entries: number; gitCommands: number }>> = {};
   for (const surface of surfaces) {
     const collectorStart = performance.now();
+    const commandsBefore = budget.usage.gitCommands;
     try {
       const inventory = surface === "local" ? await collectFilesystem(opts.target, budget) :
         surface === "staged" ? await collectGitIndex(opts.target, budget) :
@@ -106,7 +107,8 @@ export async function runScan(opts: ScanOptions): Promise<ScanReport> {
       errors.push({ code: "COLLECTOR_FAILURE", surface });
       inventories.push(emptyInventory(surface, "Internal collector failure"));
     }
-    collectors[surface] = { durationMs: performance.now() - collectorStart, entries: inventories.at(-1)!.entries.length };
+    collectors[surface] = { durationMs: performance.now() - collectorStart, entries: inventories.at(-1)!.entries.length,
+      gitCommands: budget.usage.gitCommands - commandsBefore };
   }
   const rulesStart = performance.now();
   for (const inv of inventories) {

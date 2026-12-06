@@ -30,6 +30,7 @@ export class ScanBudget {
   #entries = 0;
   #bytes = 0;
   #findings = 0;
+  #gitCommands = 0;
 
   constructor(overrides: Partial<ScanLimits> = {}) {
     const limits = { ...DEFAULT_LIMITS, ...overrides };
@@ -67,7 +68,11 @@ export class ScanBudget {
     return true;
   }
 
+  recordGitCommand(): void {
+    this.#gitCommands++;
+  }
+
   get usage() {
-    return { entries: this.#entries, contentBytes: this.#bytes, findings: this.#findings };
+    return { entries: this.#entries, contentBytes: this.#bytes, findings: this.#findings, gitCommands: this.#gitCommands };
   }
 }
