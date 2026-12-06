@@ -29,3 +29,12 @@ memory profiling, fuzzing, adversarial concurrent mutation, and broader
 platform-specific filesystem cases. The project remains a private npm
 development preview. No scan of Git history or dependency/workflow security
 is implied, and no credentials are validated or exported.
+
+## Second audit follow-up
+
+R1: restrict SEC-003 to credential-like name endings, retaining the recognized
+compound endings and optional value suffix. Add paired quoted and unquoted
+synthetic regressions for metadata and credential-like names. This is a
+narrower heuristic, not evidence that omitted values are harmless. Original
+evaluation datasets remain unchanged. R2 remains a documented design choice;
+R3 and R4 are deferred. R5 remains testing backlog. R6 needs no code change.

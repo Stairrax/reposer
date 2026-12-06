@@ -69,9 +69,11 @@ const assignmentRule: RuleExplanation = {
 
 function credentialName(match: RegExpMatchArray): boolean {
   const name = match[2]?.toLowerCase() ?? "";
-  const parts = name.split(/[_-]+/);
-  return parts.some(part => ["password", "passwd", "secret", "token", "apikey"].includes(part)) ||
-    parts.some((part, i) => part === "api" && parts[i + 1] === "key");
+  const parts = name.split(/[_-]+/).filter(Boolean);
+  if (parts.at(-1) === "value") parts.pop();
+  return ["password", "passwd", "secret", "token", "apikey"].includes(parts.at(-1) ?? "") ||
+    parts.slice(-2).join("_") === "api_key" ||
+    parts.slice(-3).join("_") === "secret_access_key";
 }
 
 const patterns: readonly Pattern[] = [

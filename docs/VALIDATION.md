@@ -91,3 +91,7 @@ The full benchmark also measures actual compact JSON and terminal byte sizes,
 serialization time and process RSS after rendering, separately from scan time.
 `npm run test:coverage` uses Node's built-in coverage instrumentation for dist
 JavaScript. Coverage is diagnostic; no arbitrary percentage is a release gate.
+
+The second-audit R1 regression set is evaluated separately with
+`npm run evaluate -- --r1`. It uses paired quoted and unquoted synthetic
+assignments. It is not an independent holdout; both earlier datasets are unchanged.
