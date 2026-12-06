@@ -67,3 +67,18 @@ after explicit GC every ten runs. The script retains timings and scalar
 samples, not scan reports. Peak RSS is cumulative and excludes child Git
 processes. Forced GC is a diagnostic technique, not normal CLI behavior.
 No arbitrary memory-leak verdict is inferred from this finite test.
+
+## Local read concurrency experiment
+
+```sh
+npm run benchmark:reads
+```
+
+Four rotating rounds compare concurrency 1, 2, 4 and 8 on the same 1,000
+synthetic files. All inventories must have equal paths, sizes and byte
+digests. The metadata traversal remains serial; only regular-file reads
+are batched. Content reservations happen before scheduling reads, and
+pending batches drain before descent, directory identity checks or return.
+Existing identity checks and limits remain in place. RSS samples are
+observations, not hard bounds. CLI scans retain concurrency 1 until the
+experiment is evaluated. There is no new public configuration option.

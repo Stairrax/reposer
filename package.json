@@ -24,7 +24,8 @@
     "benchmark": "npm run build && node scripts/benchmark.mjs",
     "check:package": "npm run build && node scripts/check-package.mjs",
     "evaluate": "npm run build && node scripts/evaluate.mjs",
-    "benchmark:memory": "npm run build && node --expose-gc scripts/memory.mjs"
+    "benchmark:memory": "npm run build && node --expose-gc scripts/memory.mjs",
+    "benchmark:reads": "npm run build && node scripts/read-concurrency.mjs"
   },
   "devDependencies": {
     "typescript": "5.8.3",

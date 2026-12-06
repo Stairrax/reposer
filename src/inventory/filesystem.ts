@@ -61,7 +61,14 @@ export async function readRegularFile(
   }
 }
 
-export async function collectFilesystem(target: string, budget = new ScanBudget()): Promise<SurfaceInventory> {
+export async function collectFilesystem(
+  target: string,
+  budget = new ScanBudget(),
+  readConcurrency = 1,
+): Promise<SurfaceInventory> {
+  if (!Number.isInteger(readConcurrency) || readConcurrency < 1 || readConcurrency > 8) {
+    throw new RangeError("Invalid local read concurrency");
+  }
   let root: string;
   try {
     const original = await lstat(target);
@@ -84,6 +91,24 @@ export async function collectFilesystem(target: string, budget = new ScanBudget(
       skipped.push({ path: prefix || ".", scope: "subtree", reason: "Directory depth or identity could not be verified" });
       return;
     }
+    let pending: { entry: InventoryEntry; file: string; stat: BigIntStats }[] = [];
+
+    function store(entry: InventoryEntry, result: ContentReadResult): void {
+      entries.push(withContent(entry, result));
+      contents.set(entry.path, result);
+    }
+
+    async function flush(): Promise<void> {
+      const batch = pending;
+      pending = [];
+      const results = await Promise.allSettled(batch.map(item =>
+        readRegularFile(item.file, item.stat, budget.limits.maxFileBytes, budget)));
+      for (let i = 0; i < batch.length; i++) {
+        const result = results[i]!;
+        store(batch[i]!.entry, result.status === "fulfilled" ? result.value : unavailable("File read did not complete"));
+      }
+    }
+
     try {
       const initial = await lstat(directory, { bigint: true });
       if (!initial.isDirectory()) throw new Error("Directory changed");
@@ -113,6 +138,7 @@ export async function collectFilesystem(target: string, budget = new ScanBudget(
           continue;
         }
         if (stat.isDirectory()) {
+          await flush();
           await walk(file, relative, depth + 1);
           if (stopped) break;
           continue;
@@ -120,23 +146,26 @@ export async function collectFilesystem(target: string, budget = new ScanBudget(
         const kind = stat.isSymbolicLink() ? "symlink" : stat.isFile() ? "file" : "other";
         const entry: InventoryEntry = { surface: "local", path: relative, kind,
           ...(stat.size <= BigInt(Number.MAX_SAFE_INTEGER) ? { size: Number(stat.size) } : {}) };
-        let result: ContentReadResult;
         if (kind !== "file") {
-          result = policySkip("Non-regular entry is not followed or read");
+          await flush();
+          const result = policySkip("Non-regular entry is not followed or read");
           policy.push({ path: relative, reason: result.reason });
+          store(entry, result);
         } else if (entry.size === undefined || !budget.claimContent(entry.size)) {
-          result = unavailable("File size or content budget exceeded");
+          await flush();
+          store(entry, unavailable("File size or content budget exceeded"));
         } else {
-          result = await readRegularFile(file, stat, budget.limits.maxFileBytes, budget);
+          pending.push({ entry, file, stat });
+          if (pending.length >= readConcurrency) await flush();
         }
-        entries.push(withContent(entry, result));
-        contents.set(relative, result);
       }
+      await flush();
       const final = await lstat(directory, { bigint: true });
       if (!sameFile(initial, final) || !await canonicalAt(directory)) {
         skipped.push({ path: prefix || ".", scope: "subtree", reason: "Directory changed during inventory" });
       }
     } catch {
+      await flush();
       skipped.push({ path: prefix || ".", scope: "subtree", reason: "Directory could not be fully enumerated" });
     }
   }
