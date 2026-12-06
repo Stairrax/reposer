@@ -11,7 +11,7 @@ const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 type GitResult =
   | { ok: true; output: Buffer }
-  | { ok: false; code: number | string | undefined };
+  | { ok: false; code: number | string | null | undefined };
 
 function git(cwd: string, args: string[], budget: ScanBudget, maxBuffer = budget.limits.maxGitOutputBytes): Promise<GitResult> {
   const timeout = Math.min(budget.remainingMs, budget.limits.maxGitDurationMs);

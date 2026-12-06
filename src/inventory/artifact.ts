@@ -1,6 +1,6 @@
 import { lstat, realpath } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
-import { entries } from "tar/core";
+import { TarReader } from "tar/core";
 import { ScanBudget } from "../scan/budget.js";
 import type { ContentReadResult, InventoryEntry, SkippedEntry, SurfaceInventory } from "../types.js";
 import { readRegularFile } from "./filesystem.js";
@@ -59,7 +59,7 @@ export async function collectArtifact(
   const skipped: SkippedEntry[] = [];
   let stopped = false;
   try {
-    const reader = entries(raw, { strict: true, platform: "posix", maxMetaEntrySize: 64 * 1024 });
+    const reader = new TarReader(raw, { strict: true, platform: "posix", maxMetaEntrySize: 64 * 1024 });
     for await (const entry of reader) {
       if (!budget.claimEntry()) {
         skipped.push({ path: ".", scope: "surface", reason: "Archive entry or time budget reached" });
