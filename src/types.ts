@@ -111,6 +111,7 @@ export interface ScanOutcome {
   readonly hasFindings: boolean;
   readonly failOn: RiskLevel;
   readonly thresholdExceeded: boolean;
+  readonly thresholdStatus: "exceeded" | "not-exceeded" | "unknown";
   readonly hasRuleErrors: boolean;
   readonly hasPartialChecks: boolean;
   readonly hasToolErrors: boolean;
@@ -157,6 +158,12 @@ export interface FindingGroup {
 }
 
 export interface ScanMetrics {
+  readonly processingOrder: readonly Surface[];
+  readonly budget: {
+    readonly limits: Readonly<import("./scan/budget.js").ScanLimits>;
+    readonly usage: Readonly<{ entries: number; contentBytes: number; findings: number; gitCommands: number }>;
+    readonly exhausted: readonly (keyof import("./scan/budget.js").ScanLimits)[];
+  };
   readonly collectors: Readonly<Partial<Record<Surface, { durationMs: number; entries: number; gitCommands: number }>>>;
   readonly rulesMs: number;
   readonly analysisMs: number;

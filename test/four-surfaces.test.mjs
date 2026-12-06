@@ -84,7 +84,10 @@ test("shared content cap keeps known entries and makes the scan incomplete", asy
   assert.equal(report.exposure.rows.length, 4);
   const local = report.checks.find(c => c.surface === "local" && c.ruleId === "secrets");
   const artifact = report.checks.find(c => c.surface === "artifact" && c.ruleId === "secrets");
-  assert.equal(local.coverage.filesScanned, 2);
-  assert.equal(local.coverage.filesSkippedUnintentionally, 1);
-  assert.equal(artifact.coverage.filesSkippedUnintentionally, 1);
+  assert.equal(local.coverage.filesScanned, 1);
+  assert.equal(local.coverage.filesSkippedUnintentionally, 2);
+  assert.equal(artifact.coverage.filesScanned, 1);
+  assert.equal(artifact.coverage.filesSkippedUnintentionally, 0);
+  assert.equal(report.outcome.thresholdStatus, "unknown");
+  assert.ok(report.metrics.budget.exhausted.includes("maxContentBytes"));
 });

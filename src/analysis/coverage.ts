@@ -120,16 +120,18 @@ export function buildScanOutcome(input: OutcomeInput): ScanOutcome {
       RISK_ORDER[f.rule.risk] >= RISK_ORDER[failOn]));
   const hasToolErrors = errors.length > 0;
 
+  const complete = surfacesInspected && rulesCompleted && !hasToolErrors;
   return Object.freeze({
     surfacesInspected,
     rulesCompleted,
     hasFindings,
     failOn,
     thresholdExceeded,
+    thresholdStatus: thresholdExceeded ? "exceeded" : complete ? "not-exceeded" : "unknown",
     hasRuleErrors: checks.some(check => check.status === "error"),
     hasPartialChecks: checks.some(check => check.status === "partial"),
     hasToolErrors,
     toolErrors: Object.freeze(errors.map(error => Object.freeze({ ...error }))),
-    complete: surfacesInspected && rulesCompleted && !hasToolErrors,
+    complete,
   });
 }

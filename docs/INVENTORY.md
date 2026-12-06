@@ -8,10 +8,14 @@ hashes are not sent to any external service. No repository code, npm scripts,
 or archive extraction is executed.
 
 Default caps: 2 MiB per scanned file; 64 MiB retained content per scan;
-50,000 inventory records (including directory work); 120 s cooperative scan
-deadline; 16 MiB per Git listing; 30 s per Git invocation; 16 MiB input archive
+50,000 inventory records across all requested surfaces (including directory work,
+policy-excluded records and repeated paths); 120 s cooperative scan
+deadline; 16 MiB per Git command; 30 s per Git invocation; 16 MiB input archive
 and 64 MiB expanded archive. Overrides may reduce caps, not increase them.
-Failed reads may consume reserved budget. These are input/work limits, not
+Failed reads may consume reserved budget. The content and finding caps are
+also shared across surfaces; duplicate bytes are charged separately. Committed,
+staged and artifact are processed before local. This is a fixed priority,
+not a reservation of capacity per surface. These are input/work limits, not
 a hard RSS limit or a guarantee of interrupting blocked OS filesystem calls.
 
 Local scans include dist and build. Git metadata and installed dependency

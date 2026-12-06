@@ -31,11 +31,12 @@ export class ScanBudget {
   #bytes = 0;
   #findings = 0;
   #gitCommands = 0;
+  #exhausted = new Set<keyof ScanLimits>();
 
   constructor(overrides: Partial<ScanLimits> = {}) {
     const limits = { ...DEFAULT_LIMITS, ...overrides };
     for (const [key, value] of Object.entries(limits)) {
-      if (!Number.isSafeInteger(value) || value <= 0 ||
+      if (!Object.hasOwn(DEFAULT_LIMITS, key) || !Number.isSafeInteger(value) || value <= 0 ||
           value > DEFAULT_LIMITS[key as keyof ScanLimits]) {
         throw new RangeError("Invalid scan limit");
       }
@@ -45,31 +46,51 @@ export class ScanBudget {
   }
 
   get remainingMs(): number {
-    return Math.max(0, Math.ceil(this.deadline - performance.now()));
+    const remaining = Math.max(0, Math.ceil(this.deadline - performance.now()));
+    if (remaining === 0) this.#exhausted.add("maxDurationMs");
+    return remaining;
   }
 
   claimEntry(): boolean {
-    if (this.remainingMs === 0 || this.#entries >= this.limits.maxEntries) return false;
+    if (this.remainingMs === 0) return false;
+    if (this.#entries >= this.limits.maxEntries) {
+      this.#exhausted.add("maxEntries");
+      return false;
+    }
     this.#entries++;
     return true;
   }
 
   claimContent(size: number): boolean {
-    if (!Number.isSafeInteger(size) || size < 0 ||
-        this.remainingMs === 0 || size > this.limits.maxFileBytes ||
-        size > this.limits.maxContentBytes - this.#bytes) return false;
+    if (!Number.isSafeInteger(size) || size < 0 || this.remainingMs === 0) return false;
+    if (size > this.limits.maxFileBytes) {
+      this.#exhausted.add("maxFileBytes");
+      return false;
+    }
+    if (size > this.limits.maxContentBytes - this.#bytes) {
+      this.#exhausted.add("maxContentBytes");
+      return false;
+    }
     this.#bytes += size;
     return true;
   }
 
   claimFinding(): boolean {
-    if (this.remainingMs === 0 || this.#findings >= this.limits.maxFindings) return false;
+    if (this.remainingMs === 0) return false;
+    if (this.#findings >= this.limits.maxFindings) {
+      this.#exhausted.add("maxFindings");
+      return false;
+    }
     this.#findings++;
     return true;
   }
 
   recordGitCommand(): void {
     this.#gitCommands++;
+  }
+
+  get exhausted(): readonly (keyof ScanLimits)[] {
+    return [...this.#exhausted].sort();
   }
 
   get usage() {

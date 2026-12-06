@@ -36,7 +36,16 @@ The outcome is serialized in the report. It is built centrally from the plan,
 inventories, checks and structured internal diagnostics. Complete means both
 inventory and rule completion and no internal tool errors. The applied
 fail-on threshold is recorded, and all findings count toward that threshold,
-including findings from incomplete checks.
+including findings from incomplete checks. thresholdExceeded records observed
+findings only. thresholdStatus is exceeded, not-exceeded (complete within scope),
+or unknown (incomplete without an observed threshold finding).
+
+Requested surfaces are reported in canonical order. Collection and rule checks
+run together per surface in fixed priority: committed, staged, artifact, local.
+The shared caps remain global; earlier surfaces can consume resources needed by
+later ones. Timing and concurrent mutation can still affect results. Metrics
+record processing order, global budget usage and denied entry/content/finding
+claims or observed deadline expiration.
 
 ## Presence and content
 

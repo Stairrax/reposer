@@ -25,6 +25,8 @@ export interface ScanOptions {
 
 export class InvocationError extends Error {}
 
+const processingPriority: readonly Surface[] = ["committed", "staged", "artifact", "local"];
+
 const rules = [
   ["secrets", runSecretsRule],
   ["sensitive-files", runSensitiveFilesRule],
@@ -72,7 +74,7 @@ async function normalize(opts: ScanOptions) {
   let budget;
   try { budget = new ScanBudget(opts.limits); }
   catch { throw new InvocationError("Invalid resource limits"); }
-  return { surfaces, failOn, warnings, layout, budget };
+  return { surfaces: SURFACES.filter(surface => surfaces.includes(surface)), failOn, warnings, layout, budget };
 }
 
 function skippedCheck(ruleId: string, inv: SurfaceInventory, reason: string): CheckResult {
@@ -88,13 +90,21 @@ export async function runScan(opts: ScanOptions): Promise<ScanReport> {
   const { surfaces, failOn, warnings, layout, budget } = await normalize(opts);
   const startedAt = new Date().toISOString();
   const scanStart = performance.now();
-  const version = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")).version as string;
+  let version = "unknown";
+  let versionError = false;
+  try {
+    const manifest = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+    if (typeof manifest.version !== "string" || !manifest.version.trim()) throw new Error("Invalid version");
+    version = manifest.version;
+  } catch { versionError = true; }
   const plan = buildScanPlan(surfaces, rules.map(([id]) => id));
   const inventories: SurfaceInventory[] = [];
-  const errors: ToolError[] = [];
+  const errors: ToolError[] = versionError ? [{ code: "TOOL_VERSION_UNAVAILABLE" }] : [];
   const checks: CheckResult[] = [];
   const collectors: Partial<Record<Surface, { durationMs: number; entries: number; gitCommands: number }>> = {};
-  for (const surface of surfaces) {
+  const processingOrder = processingPriority.filter(surface => surfaces.includes(surface));
+  let rulesMs = 0;
+  for (const surface of processingOrder) {
     const collectorStart = performance.now();
     const commandsBefore = budget.usage.gitCommands;
     try {
@@ -109,9 +119,8 @@ export async function runScan(opts: ScanOptions): Promise<ScanReport> {
     }
     collectors[surface] = { durationMs: performance.now() - collectorStart, entries: inventories.at(-1)!.entries.length,
       gitCommands: budget.usage.gitCommands - commandsBefore };
-  }
-  const rulesStart = performance.now();
-  for (const inv of inventories) {
+    const rulesStart = performance.now();
+    const inv = inventories.at(-1)!;
     for (const [id, rule] of rules) {
       if (inv.unavailableReason !== undefined) {
         checks.push(skippedCheck(id, inv, inv.unavailableReason));
@@ -124,8 +133,10 @@ export async function runScan(opts: ScanOptions): Promise<ScanReport> {
         checks.push(skippedCheck(id, inv, "Internal rule failure"));
       }
     }
+    rulesMs += performance.now() - rulesStart;
   }
-  const rulesMs = performance.now() - rulesStart;
+  inventories.sort((a, b) => surfaces.indexOf(a.surface) - surfaces.indexOf(b.surface));
+  checks.sort((a, b) => surfaces.indexOf(a.surface) - surfaces.indexOf(b.surface));
   const analysisStart = performance.now();
   const outcome = buildScanOutcome({ plan, inventories, checks, failOn, toolErrors: errors });
   const exposure = buildExposureMatrix(inventories, surfaces);
@@ -142,7 +153,7 @@ export async function runScan(opts: ScanOptions): Promise<ScanReport> {
   return {
     schemaVersion: 1, toolVersion: version, startedAt, finishedAt: new Date().toISOString(),
     target: opts.target, requestedSurfaces: surfaces, warnings, checks, exposure, findingGroups,
-    metrics: { collectors, rulesMs, analysisMs: performance.now() - analysisStart, totalMs: performance.now() - scanStart },
+    metrics: { collectors, processingOrder, budget: { limits: budget.limits, usage: budget.usage, exhausted: budget.exhausted }, rulesMs, analysisMs: performance.now() - analysisStart, totalMs: performance.now() - scanStart },
     summary: { findings: checks.reduce((sum, check) => sum + check.findings.length, 0),
       byRisk, inspectedSurfaces, skippedSurfaces },
     outcome,

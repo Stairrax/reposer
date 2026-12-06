@@ -2,7 +2,7 @@ import type { FindingGroup, ScanReport } from "../types.js";
 import { resolveExitCode } from "../scan/exit-code.js";
 
 export function safeText(value: string): string {
-  return value.replace(/[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/g,
+  return value.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g,
     char => "\\u" + char.charCodeAt(0).toString(16).padStart(4, "0"));
 }
 
@@ -18,7 +18,7 @@ export function renderTerminal(report: ScanReport): string {
     for (const [label, items] of [["policy", skipped.byPolicy], ["unintentional", skipped.unintentionally]] as const) {
       if (items.length) lines.push("    " + label + " inventory skips: " + items.length);
       for (const item of items.slice(0, 20)) lines.push("      " + safeText(item.path) + ": " + safeText(item.reason));
-      if (items.length > 20) lines.push("      More entries in JSON report");
+      if (items.length > 20) lines.push("      More entries omitted; use --format json");
     }
   }
 
@@ -32,7 +32,7 @@ export function renderTerminal(report: ScanReport): string {
     for (const item of (check.skipped ?? []).slice(0, 20)) {
       lines.push("    " + item.kind + ": " + safeText(item.path) + " — " + safeText(item.reason));
     }
-    if ((check.skipped?.length ?? 0) > 20) lines.push("    More skipped entries in JSON report");
+    if ((check.skipped?.length ?? 0) > 20) lines.push("    More skipped entries omitted; use --format json");
   }
 
   const grouped = new Map<string, FindingGroup[]>();
@@ -65,14 +65,15 @@ export function renderTerminal(report: ScanReport): string {
       lines.push("  " + safeText(row.path));
       for (const note of row.notes) lines.push("    " + safeText(note));
     }
-    if (interesting.length > 50) lines.push("  More transitions in JSON report");
+    if (interesting.length > 50) lines.push("  More transitions omitted; use --format json");
   }
+  if (report.metrics.budget.exhausted.length) lines.push("Budget restrictions: " + report.metrics.budget.exhausted.join(", "));
   for (const error of report.outcome.toolErrors) lines.push("Tool error: " + safeText(error.code));
   lines.push("", "Summary", "  Findings: " + report.summary.findings + " occurrences at " + report.findingGroups.length + " rule/location groups",
     "  Timing: " + report.metrics.totalMs.toFixed(1) + " ms total; " + report.metrics.rulesMs.toFixed(1) + " ms rules; " + report.metrics.analysisMs.toFixed(1) + " ms analysis",
     "  Complete: " + (report.outcome.complete ? "yes" : "no"),
     "  Fail-on: " + report.outcome.failOn,
-    "  Threshold exceeded: " + (report.outcome.thresholdExceeded ? "yes" : "no"),
+    "  Threshold exceeded: " + (report.outcome.thresholdStatus === "unknown" ? "unknown (scan incomplete)" : report.outcome.thresholdExceeded ? "yes" : "no"),
     "  Exit code: " + resolveExitCode(report.outcome));
   return lines.join("\n");
 }
