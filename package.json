@@ -1,0 +1,41 @@
+{
+  "name": "@stairrax/reposer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first exposure boundary analysis for repositories and release artifacts",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run clean && npm run build && node --test test/*.test.mjs",
+    "check": "npm run typecheck && npm test",
+    "dev": "npm run build && node dist/cli.js",
+    "prepack": "npm run clean && npm run build",
+    "benchmark": "npm run build && node scripts/benchmark.mjs",
+    "check:package": "npm run build && node scripts/check-package.mjs",
+    "evaluate": "npm run build && node scripts/evaluate.mjs",
+    "benchmark:memory": "npm run build && node --expose-gc scripts/memory.mjs",
+    "benchmark:reads": "npm run build && node scripts/read-concurrency.mjs",
+    "test:coverage": "npm run build && node --experimental-test-coverage --test-coverage-include=dist/**/*.js --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.8.3",
+    "@types/node": "22.15.3"
+  },
+  "dependencies": {
+    "tar": "8.1.3"
+  },
+  "bin": {
+    "reposer": "./dist/cli.js"
+  }
+}
