@@ -39,3 +39,31 @@ No registry publication occurs, and private:true remains enabled.
 CI runs the package check on Linux, Windows and macOS (Node 22), the full
 benchmark on Linux and the default profile on Windows. The separate contract
 matrix retains Node 22/24 across all three operating systems.
+
+## Candidate evaluation and memory
+
+```sh
+npm run evaluate
+npm run benchmark:memory
+```
+
+Dataset v1 is a small, deliberately mixed synthetic development set. Labels
+describe expected review candidates, not live credentials or proven leaks.
+Each case/rule pair is counted once; duplicates within a file do not inflate
+scores. Micro precision, recall and false positive rate aggregate those
+pairs. The negative-case alarm rate separately counts entirely negative
+fixtures that produced any finding. Undefined ratios are null. The report
+lists mismatches, not fixture contents. No network credential validation is
+performed. These are development diagnostics, not release gates or a
+representative estimate of real-world accuracy. The labels include benign
+credential-shaped strings and quoted JSON property names to expose limitations.
+Preserve this baseline when changing the scanner; a separate independently
+labelled holdout is needed for generalization claims.
+
+The memory profile warms up five times, then scans the same 100-file Git
+fixture 100 times in one process. It checks outcome and content consistency
+on every run and records RSS, heap used, external and array-buffer memory
+after explicit GC every ten runs. The script retains timings and scalar
+samples, not scan reports. Peak RSS is cumulative and excludes child Git
+processes. Forced GC is a diagnostic technique, not normal CLI behavior.
+No arbitrary memory-leak verdict is inferred from this finite test.
