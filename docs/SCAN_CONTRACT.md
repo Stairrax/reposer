@@ -1,0 +1,65 @@
+# Scan contract (development draft)
+
+## Scope and trust
+
+The four surfaces are local, staged (the complete Git index), committed (one
+committed snapshot, not Git history), and artifact (an explicitly supplied
+archive, not a claim about a published package). Reposer does not execute
+scanned code, follow symlinks, or upload source contents. Collectors and the
+CLI implementing these policies are subsequent work.
+
+## Completeness
+
+The plan contains a nonempty, unique set of requested surfaces and rule groups.
+Every rule group is expected exactly once per requested surface. A result for
+an unavailable surface is not-checked, with a reason. Missing or duplicate
+inventory/result records are internal contract errors, not successful scans.
+
+Inventory completion requires an inventory for every requested surface, no
+unavailable reason and no unintended inventory omissions. Policy exclusions
+are disclosed and define the scope of the claim. Content-reading omissions
+belong to individual rule coverage; a listed file can still be unreadable.
+
+Rules have pass, fail, partial, not-applicable, not-checked and error statuses.
+Only pass, fail and not-applicable indicate completion. A fully enumerated
+empty scope can pass with zero files. Configuration rules may be not-applicable
+when their required inputs are conclusively absent. Partial/error results
+retain any findings already observed. Known input errors and resource limits
+do not by themselves constitute tool errors.
+
+Each check is identified by its rule group and surface. Coverage counts
+inventory entries considered, applicable entries, completed entries and
+policy/unintentional content skips. For terminal pass/fail results, completed
+entries and intentional exclusions must account for all applicable entries.
+Rule errors and incomplete checks include a reason.
+
+The outcome is serialized in the report. It is built centrally from the plan,
+inventories, checks and structured internal diagnostics. Complete means both
+inventory and rule completion and no internal tool errors. The applied
+fail-on threshold is recorded, and all findings count toward that threshold,
+including findings from incomplete checks.
+
+## Presence and content
+
+All four surfaces have explicit present, absent or unknown states. Missing
+inventory, an incomplete inventory, or an applicable excluded path cannot
+establish absence. Known entries remain present even when their content was
+not inspected. A policy-excluded subtree has unknown presence for unobserved
+paths below it. A known symlink is an entry but its target is not read.
+
+Content relations are same, different or unknown for pairs of present regular
+files. Only comparable SHA-256 digests of the actual bytes establish equality;
+Git object IDs are not byte digests. Entry-kind changes are separately noted.
+The matrix never exports these digests. It compares a supplied archive to a
+committed snapshot, not to all history or to the actual published registry.
+
+## Exit codes
+
+Priority: 3 (tool/invocation error) > 1 (finding meets threshold) > 2
+(incomplete scan) > 0 (complete, below threshold). Invocation errors before
+a report exists are handled by the future CLI. A finding is not erased by
+incomplete coverage. An unexpected internal failure remains a tool error
+even if other checks can continue. Expected missing Git, unreadable inputs
+and timeouts are incomplete checks, not internal failures.
+
+This contract is pre-release. No npm package or executable is published yet.
