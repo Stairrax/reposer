@@ -29,7 +29,7 @@
     "test:coverage": "npm run build && node --experimental-test-coverage --test-coverage-include=dist/**/*.js --test test/*.test.mjs"
   },
   "devDependencies": {
-    "typescript": "5.8.3",
+    "typescript": "7.0.2",
     "@types/node": "22.15.3"
   },
   "dependencies": {
