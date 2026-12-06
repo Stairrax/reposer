@@ -18,7 +18,7 @@ Publication is disabled.
 Node.js 22 or newer and npm are required.
 
 ```sh
-npm install --ignore-scripts
+npm ci --ignore-scripts
 npm run check
 ```
 

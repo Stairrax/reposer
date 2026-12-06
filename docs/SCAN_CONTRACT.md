@@ -5,8 +5,8 @@
 The four surfaces are local, staged (the complete Git index), committed (one
 committed snapshot, not Git history), and artifact (an explicitly supplied
 archive, not a claim about a published package). Reposer does not execute
-scanned code, follow symlinks, or upload source contents. Collectors and the
-CLI implementing these policies are subsequent work.
+scanned code, follow symlinks, or upload source contents. Collectors implement these policies within the documented input limits; the
+CLI is subsequent work. See [inventory limits](INVENTORY.md).
 
 ## Completeness
 
