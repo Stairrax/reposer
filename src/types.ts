@@ -27,7 +27,6 @@ export interface Finding {
   readonly path: string;
   readonly line?: number;
   readonly column?: number;
-  readonly findingId?: string;
 }
 
 export interface RuleCoverage {
@@ -53,6 +52,7 @@ export interface CheckResult {
   readonly coverage: RuleCoverage;
   readonly durationMs: number;
   readonly skipped?: readonly RuleSkip[];
+  readonly skippedDetailsOmitted?: number;
 }
 
 export interface InventoryEntry {
@@ -86,6 +86,8 @@ export interface SurfaceInventory {
   readonly reader: ContentReader;
   readonly unavailableReason?: string;
 }
+
+export type InventoryEvidence = Omit<SurfaceInventory, "reader">;
 
 export interface PlannedCheck {
   readonly ruleId: string;

@@ -1,7 +1,7 @@
 import { lstat, readFile } from "node:fs/promises";
 import { performance } from "node:perf_hooks";
 import { groupFindings } from "./analysis/findings.js";
-import { SURFACES, RISK_ORDER, type CheckResult, type ScanReport, type RiskLevel, type Surface, type SurfaceInventory, type ToolError } from "./types.js";
+import { SURFACES, RISK_ORDER, type CheckResult, type ScanReport, type RiskLevel, type Surface, type SurfaceInventory, type InventoryEvidence, type ToolError } from "./types.js";
 import { ScanBudget, type ScanLimits } from "./scan/budget.js";
 import { buildScanPlan } from "./scan/plan.js";
 import { buildExposureMatrix } from "./analysis/exposure.js";
@@ -98,7 +98,7 @@ export async function runScan(opts: ScanOptions): Promise<ScanReport> {
     version = manifest.version;
   } catch { versionError = true; }
   const plan = buildScanPlan(surfaces, rules.map(([id]) => id));
-  const inventories: SurfaceInventory[] = [];
+  const inventories: InventoryEvidence[] = [];
   const errors: ToolError[] = versionError ? [{ code: "TOOL_VERSION_UNAVAILABLE" }] : [];
   const checks: CheckResult[] = [];
   const collectors: Partial<Record<Surface, { durationMs: number; entries: number; gitCommands: number }>> = {};
@@ -107,20 +107,19 @@ export async function runScan(opts: ScanOptions): Promise<ScanReport> {
   for (const surface of processingOrder) {
     const collectorStart = performance.now();
     const commandsBefore = budget.usage.gitCommands;
+    let inv: SurfaceInventory;
     try {
-      const inventory = surface === "local" ? await collectFilesystem(opts.target, budget) :
+      inv = surface === "local" ? await collectFilesystem(opts.target, budget) :
         surface === "staged" ? await collectGitIndex(opts.target, budget) :
         surface === "committed" ? await collectGitTree(opts.target, budget) :
         await collectArtifact(opts.artifact!, budget, layout);
-      inventories.push(inventory);
     } catch {
       errors.push({ code: "COLLECTOR_FAILURE", surface });
-      inventories.push(emptyInventory(surface, "Internal collector failure"));
+      inv = emptyInventory(surface, "Internal collector failure");
     }
-    collectors[surface] = { durationMs: performance.now() - collectorStart, entries: inventories.at(-1)!.entries.length,
+    collectors[surface] = { durationMs: performance.now() - collectorStart, entries: inv.entries.length,
       gitCommands: budget.usage.gitCommands - commandsBefore };
     const rulesStart = performance.now();
-    const inv = inventories.at(-1)!;
     for (const [id, rule] of rules) {
       if (inv.unavailableReason !== undefined) {
         checks.push(skippedCheck(id, inv, inv.unavailableReason));
@@ -134,6 +133,9 @@ export async function runScan(opts: ScanOptions): Promise<ScanReport> {
       }
     }
     rulesMs += performance.now() - rulesStart;
+    inventories.push({ surface: inv.surface, entries: inv.entries,
+      skippedByPolicy: inv.skippedByPolicy, skippedUnintentionally: inv.skippedUnintentionally,
+      ...(inv.unavailableReason === undefined ? {} : { unavailableReason: inv.unavailableReason }) });
   }
   inventories.sort((a, b) => surfaces.indexOf(a.surface) - surfaces.indexOf(b.surface));
   checks.sort((a, b) => surfaces.indexOf(a.surface) - surfaces.indexOf(b.surface));

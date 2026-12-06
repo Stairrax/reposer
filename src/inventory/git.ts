@@ -108,13 +108,18 @@ function parseSizes(output: Buffer, records: readonly GitRecord[]): (SizedRecord
   });
 }
 
-function parseBlobs(output: Buffer, records: readonly SizedRecord[]): Buffer[] | null {
-  const result: Buffer[] = [];
+function parseBlobs(output: Buffer, records: readonly SizedRecord[]): (Buffer | null)[] | null {
+  const result: (Buffer | null)[] = [];
   let cursor = 0;
   for (const { record, size } of records) {
     const newline = output.indexOf(10, cursor);
     if (newline < 0 || newline - cursor >= headerAllowance) return null;
     const header = output.toString("ascii", cursor, newline);
+    if (header === record.oid + " missing") {
+      result.push(null);
+      cursor = newline + 1;
+      continue;
+    }
     if (header !== record.oid + " blob " + size) return null;
     const start = newline + 1;
     const end = start + size;
@@ -151,7 +156,9 @@ async function readBlobs(root: string, records: readonly GitRecord[], budget: Sc
       const blobs = response.ok ? parseBlobs(response.output, batch) : null;
       if (!blobs) return;
       for (let i = 0; i < batch.length; i++) {
-        contents.set(batch[i]!.record.path, { status: "read", data: Buffer.from(blobs[i]!) });
+        const blob = blobs[i];
+        contents.set(batch[i]!.record.path, blob === null || blob === undefined
+          ? unavailable("Git object became unavailable") : { status: "read", data: Buffer.from(blob) });
       }
     }
 

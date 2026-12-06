@@ -85,3 +85,13 @@ even if other checks can continue. Expected missing Git, unreadable inputs
 and timeouts are incomplete checks, not internal failures.
 
 This contract is pre-release. No npm package or executable is published yet.
+
+## Report resource limits
+
+JSON output is compact and both renderers enforce a 32 MiB UTF-8 output cap
+(including the CLI's final newline). Rendering over the cap fails explicitly
+with exit 3 before a report is written. There is no silent truncation of
+findings or exposure rows. Each rule retains at most 1,000 individual skip
+details; coverage counts are complete and skippedDetailsOmitted states how
+many details are not listed. Inventory exclusions remain available for
+presence analysis. The output cap is not a bound on total process RSS.

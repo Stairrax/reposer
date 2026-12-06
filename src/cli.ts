@@ -3,6 +3,7 @@ import { parseArgs } from "node:util";
 import { writeFile } from "node:fs/promises";
 import { runScan, InvocationError } from "./scanner.js";
 import { renderTerminal } from "./reports/terminal.js";
+import { MAX_REPORT_BYTES, ReportLimitError } from "./reports/bounded.js";
 import { renderJson } from "./reports/json.js";
 import { resolveExitCode } from "./scan/exit-code.js";
 import { SURFACES, RISK_ORDER, type Surface, type RiskLevel } from "./types.js";
@@ -60,7 +61,7 @@ async function main(args: string[]): Promise<number> {
   });
 
   for (const warning of report.warnings) process.stderr.write("reposer: " + warning + "\n");
-  const rendered = (values.format === "json" ? renderJson(report) : renderTerminal(report)) + "\n";
+  const rendered = (values.format === "json" ? renderJson(report, MAX_REPORT_BYTES - 1) : renderTerminal(report, MAX_REPORT_BYTES - 1)) + "\n";
   if (values.out !== undefined) {
     try { await writeFile(values.out, rendered, { flag: "wx", mode: 0o600 }); }
     catch { throw new InvocationError("Report output could not be created"); }
@@ -71,7 +72,7 @@ async function main(args: string[]): Promise<number> {
 main(process.argv.slice(2)).then(
   code => { process.exitCode = code; },
   error => {
-    process.stderr.write("reposer: " + (error instanceof InvocationError ? error.message : "Internal tool failure") + "\n");
+    process.stderr.write("reposer: " + (error instanceof InvocationError || error instanceof ReportLimitError ? error.message : "Internal tool failure") + "\n");
     process.exitCode = 3;
   },
 );

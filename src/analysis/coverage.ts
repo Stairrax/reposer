@@ -1,9 +1,9 @@
-import { RISK_ORDER, type CheckResult, type ScanOutcome, type ScanPlan, type SurfaceInventory, type RiskLevel, type ToolError } from "../types.js";
+import { RISK_ORDER, type CheckResult, type ScanOutcome, type ScanPlan, type InventoryEvidence, type RiskLevel, type ToolError } from "../types.js";
 import { buildScanPlan } from "../scan/plan.js";
 
 export interface OutcomeInput {
   readonly plan: ScanPlan;
-  readonly inventories: readonly SurfaceInventory[];
+  readonly inventories: readonly InventoryEvidence[];
   readonly checks: readonly CheckResult[];
   readonly failOn: RiskLevel;
   readonly toolErrors?: readonly ToolError[];
@@ -16,7 +16,7 @@ function key(surface: string, ruleId: string): string {
   return JSON.stringify([surface, ruleId]);
 }
 
-function validCoverage(check: CheckResult, inventory: SurfaceInventory): boolean {
+function validCoverage(check: CheckResult, inventory: InventoryEvidence): boolean {
   const c = check.coverage;
   const counts = [c.filesSeen, c.filesApplicable, c.filesScanned,
     c.filesSkippedByPolicy, c.filesSkippedUnintentionally];
@@ -26,6 +26,9 @@ function validCoverage(check: CheckResult, inventory: SurfaceInventory): boolean
   if (accounted > c.filesApplicable) return false;
   if (terminal.has(check.status) &&
     (accounted !== c.filesApplicable || c.filesSkippedUnintentionally !== 0)) return false;
+  if (check.skippedDetailsOmitted !== undefined && (!Number.isSafeInteger(check.skippedDetailsOmitted) ||
+      check.skippedDetailsOmitted < 0 || (check.skipped?.length ?? 0) + check.skippedDetailsOmitted !==
+      c.filesSkippedByPolicy + c.filesSkippedUnintentionally)) return false;
   if (check.status === "not-applicable" && c.filesApplicable !== 0) return false;
   if ((check.status === "pass" || check.status === "not-applicable" ||
        check.status === "not-checked") && check.findings.length !== 0) return false;
@@ -56,7 +59,7 @@ export function buildScanOutcome(input: OutcomeInput): ScanOutcome {
   if (!Object.hasOwn(RISK_ORDER, failOn)) errors.push({ code: "INVALID_THRESHOLD" });
 
   const requested = new Set(plan.requestedSurfaces);
-  const bySurface = new Map<string, SurfaceInventory>();
+  const bySurface = new Map<string, InventoryEvidence>();
   let inventoriesValid = true;
   for (const inv of inventories) {
     if (!requested.has(inv.surface) || bySurface.has(inv.surface)) {

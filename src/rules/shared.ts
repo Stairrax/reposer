@@ -8,6 +8,7 @@ export class RuleRun {
   readonly coverage: Counts;
   readonly findings: Finding[] = [];
   readonly skipped: RuleSkip[] = [];
+  private skippedDetailsOmitted = 0;
   readonly started = performance.now();
 
   constructor(readonly ruleId: string, readonly inventory: SurfaceInventory,
@@ -28,7 +29,8 @@ export class RuleRun {
   }
 
   skip(path: string, kind: RuleSkip["kind"], reason: string): void {
-    this.skipped.push({ path, kind, reason });
+    if (this.skipped.length < 1000) this.skipped.push({ path, kind, reason });
+    else this.skippedDetailsOmitted++;
     if (kind === "policy") this.coverage.filesSkippedByPolicy++;
     else this.coverage.filesSkippedUnintentionally++;
   }
@@ -43,6 +45,7 @@ export class RuleRun {
     return {
       ruleId: this.ruleId, surface: this.inventory.surface, status,
       findings: this.findings, coverage: this.coverage, skipped: this.skipped,
+      skippedDetailsOmitted: this.skippedDetailsOmitted,
       durationMs: Math.max(0, performance.now() - this.started),
       ...(message === undefined ? {} : { reason: message }),
     };

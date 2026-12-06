@@ -1,15 +1,36 @@
 import { validPath } from "../inventory/shared.js";
-import { SURFACES, type SurfaceInventory, type Surface, type Presence, type InventoryEntry, type SkippedEntry, type ExposureMatrix, type ExposureRow, type ContentComparison } from "../types.js";
+import { SURFACES, type InventoryEvidence, type Surface, type Presence, type InventoryEntry, type SkippedEntry, type ExposureMatrix, type ExposureRow, type ContentComparison } from "../types.js";
 
 function bySurface<T>(make: (surface: Surface) => T): Record<Surface, T> {
   return Object.fromEntries(SURFACES.map(surface => [surface, make(surface)])) as Record<Surface, T>;
 }
 
-function excluded(path: string, skip: SkippedEntry): boolean {
-  if (skip.scope === "unrepresentable") return !validPath(path);
-  if (skip.scope === "surface") return true;
-  return path === skip.path ||
-    (skip.scope === "subtree" && (skip.path === "." || path.startsWith(skip.path + "/")));
+function exclusionIndex(skips: readonly SkippedEntry[]): (path: string) => boolean {
+  const entries = new Set<string>();
+  const subtrees = new Set<string>();
+  let all = false;
+  let unsupported = false;
+  for (const skip of skips) {
+    if (skip.scope === "unrepresentable") unsupported = true;
+    else if (skip.scope === "surface" || (skip.scope === "subtree" && skip.path === ".")) all = true;
+    else {
+      entries.add(skip.path);
+      if (skip.scope === "subtree") subtrees.add(skip.path);
+    }
+  }
+  return path => {
+    if (all || entries.has(path) || (unsupported && !validPath(path))) return true;
+    let end = path.lastIndexOf("/");
+    while (end >= 0) {
+      if (subtrees.has(path.slice(0, end))) return true;
+      end = path.lastIndexOf("/", end - 1);
+      if (end === 0) {
+        if (subtrees.has("")) return true;
+        break;
+      }
+    }
+    return false;
+  };
 }
 
 function compare(from: InventoryEntry, to: InventoryEntry): ContentComparison["relation"] {
@@ -25,7 +46,7 @@ function compare(from: InventoryEntry, to: InventoryEntry): ContentComparison["r
 }
 
 export function buildExposureMatrix(
-  inventories: readonly SurfaceInventory[],
+  inventories: readonly InventoryEvidence[],
   requested: readonly Surface[],
 ): ExposureMatrix {
   const groups = bySurface(surface => inventories.filter(i => i.surface === surface));
@@ -49,6 +70,7 @@ export function buildExposureMatrix(
     inv.skippedUnintentionally.some(skip => skip.scope !== "unrepresentable")));
   const unrepresentable = bySurface(surface => groups[surface].some(inv =>
     inv.skippedUnintentionally.some(skip => skip.scope === "unrepresentable")));
+  const excludedByPolicy = bySurface(surface => exclusionIndex(groups[surface].flatMap(inv => inv.skippedByPolicy)));
   const rows: ExposureRow[] = [];
   for (const path of [...paths].sort()) {
     const present = bySurface<Presence>(surface => {
@@ -57,7 +79,7 @@ export function buildExposureMatrix(
       const inv = groups[surface][0]!;
       if (inv.unavailableReason !== undefined ||
           broadOmissions[surface] || (unrepresentable[surface] && !validPath(path)) ||
-          inv.skippedByPolicy.some(skip => excluded(path, skip))) return "unknown";
+          excludedByPolicy[surface](path)) return "unknown";
       return "absent";
     });
 

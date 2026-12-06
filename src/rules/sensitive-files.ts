@@ -18,8 +18,8 @@ const local: RuleExplanation = {
 function sensitive(name: string): boolean {
   const base = name.split("/").at(-1)?.toLowerCase() ?? "";
   if (/^\.env\.(?:example|sample|template|dist)$/.test(base)) return false;
-  return /^(?:\.env(?:\..*)?|id_(?:rsa|ed25519|ecdsa)|\.npmrc|\.pypirc|\.netrc)$/.test(base) ||
-    /\.(?:pem|key|p12|pfx)$/.test(base);
+  return /^(?:\.env(?:\..*)?|id_(?:rsa|dsa|ed25519|ecdsa|ed25519_sk|ecdsa_sk)|\.npmrc|\.pypirc|\.netrc|_netrc|\.git-credentials)$/.test(base) ||
+    /\.(?:pem|key|p12|pfx|jks|keystore)$/.test(base);
 }
 
 export async function runSensitiveFilesRule(inv: SurfaceInventory, budget: ScanBudget): Promise<CheckResult> {

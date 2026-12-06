@@ -57,7 +57,7 @@ export async function runConfigurationRule(inv: SurfaceInventory, budget: ScanBu
 
   const allowlist = pkg.files as string[] | undefined;
   const rule = allowlist === undefined ? missing :
-    allowlist.some(value => ["*", "**", "**/*", ".", "./", "./**", "./**/*"].includes(value.trim())) ? broad : undefined;
+    allowlist.some(value => ["*", "**", "**/*", "**/**", "*/**", ".", "./", "./**", "./**/*", "./**/**", "./*/**"].includes(value.trim())) ? broad : undefined;
   if (rule && !run.add({ rule, surface: inv.surface, path: manifest.path })) {
     run.skip(manifest.path, "unintentional", "Finding or time budget reached");
   } else {
